@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { useProgressRepository } from '@/app/repository-provider';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -9,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { invalidateAllData } from '@/data/queries';
 import { DEFAULT_API_BASE_URL, GRADER_TIMEOUT_MS_MAX, GRADER_TIMEOUT_MS_MIN } from '@/data/records';
 import { settingsFormResolver, type SettingsFormValues } from '@/data/settings-form';
-import { clearProgressData, createBrowserStorage } from '@/data/storage';
 import { useSettingsStore } from '@/stores';
 
 const SELECT_CLASS =
@@ -19,6 +19,7 @@ export function SettingsPage(): React.JSX.Element {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
   const resetSettings = useSettingsStore((state) => state.resetSettings);
   const queryClient = useQueryClient();
+  const repo = useProgressRepository();
   const [status, setStatus] = useState('');
   const form = useForm<SettingsFormValues>({
     resolver: settingsFormResolver,
@@ -34,10 +35,14 @@ export function SettingsPage(): React.JSX.Element {
   });
 
   const resetProgress = async (): Promise<void> => {
-    // Seam obligation: clearProgressData ONLY — clearNamespace would also destroy settings and drafts.
-    clearProgressData(createBrowserStorage());
+    setStatus('Deleting progress…');
+    const result = await repo.reset();
     await invalidateAllData(queryClient);
-    setStatus('Progress cleared. Settings and drafts were kept.');
+    setStatus(
+      result === 'cleared'
+        ? 'Progress cleared. Settings and drafts were kept.'
+        : 'Progress cleared in this browser only. The server did not delete its copy, which comes back when it runs again. To delete that as well, start the server and reset once more.',
+    );
   };
 
   return (
@@ -140,10 +145,13 @@ export function SettingsPage(): React.JSX.Element {
             </Button>
           }
           title="Delete all progress?"
-          description="Progress records, attempt history, notes, and profile are deleted. Settings and code drafts are kept."
+          description="Progress records, attempt history, notes, and profile are deleted, here and on the server. Settings and code drafts are kept."
           confirmLabel="Delete progress"
           onConfirm={() => {
-            void resetProgress().catch((error: unknown) => console.error('reset progress failed', error));
+            void resetProgress().catch((error: unknown) => {
+              console.error('reset progress failed', error);
+              setStatus('Progress could not be deleted.');
+            });
           }}
         />
       </section>

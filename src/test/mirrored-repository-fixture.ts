@@ -74,6 +74,14 @@ export class FakeRemoteStore implements SyncableProgressStore {
     return Promise.resolve([...this.notes.values()]);
   }
 
+  clearAll(): Promise<void> {
+    this.guard('upsert');
+    this.progress.clear();
+    this.attempts.clear();
+    this.notes.clear();
+    return Promise.resolve();
+  }
+
   getProfile(): Promise<Profile> {
     this.readCalls += 1;
     this.guard('pull');

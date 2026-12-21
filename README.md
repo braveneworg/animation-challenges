@@ -183,10 +183,10 @@ Progress semantics worth knowing:
   lock. Revealing hints never downgrades a solve.
 - The grader timeout is configurable in Settings (1000–30000 ms); a
   challenge's own `graderTimeoutMs` always wins over the setting.
-- **Reset progress** (Settings) deletes progress, attempts, notes, and profile in this
-  browser. Your settings and code drafts survive it. The copy on the JSON Server is not
-  deleted, and comes back with the next start. To delete that as well, stop `pnpm dev`, reset,
-  and run `pnpm seed` before you start it again.
+- **Reset progress** (Settings) deletes progress, attempts, notes, and profile, in this
+  browser and on the JSON Server. Your settings and code drafts survive it. If the server
+  cannot be reached, only the browser is cleared, and the page says so. The copy on the server
+  then comes back when it runs again, unless you start it and reset once more.
 
 ## Editor notes
 

@@ -2,6 +2,7 @@ import type { DirtyLedger } from '@/data/dirty-ledger';
 import { reconcileByUpdatedAt, unionById } from '@/data/reconcile';
 import type { Attempt, Note, ProgressRecord } from '@/data/records';
 import type { SyncableProgressStore } from '@/data/repository';
+import { sequentialForEach } from '@/lib/sequential-for-each';
 
 export type SyncStatus = 'synced' | 'partial' | 'offline' | 'disabled';
 
@@ -20,17 +21,6 @@ interface Transfer {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * Runs `action` over `items` one at a time, in call order, via a `.reduce`-built promise
- * chain — not a `for`/`while` loop with an `await` in its body (`no-await-in-loop` is an
- * error in this repo's perf category). Sequencing matters here: several of these steps
- * read-modify-write a storage key that holds an entire collection (e.g. `STORAGE_KEYS.progress`
- * backs every progress record), so concurrent writes issued via `Promise.all` could race.
- */
-function sequentialForEach<T>(items: readonly T[], action: (item: T) => Promise<void>): Promise<void> {
-  return items.reduce<Promise<void>>((chain, item) => chain.then(() => action(item)), Promise.resolve());
 }
 
 /** Writes `items` one by one. A failed one is reported and does not stop the rest. */

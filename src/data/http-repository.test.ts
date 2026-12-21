@@ -175,4 +175,39 @@ describe('HttpProgressRepository', () => {
       'PUT http://localhost:3001/profile',
     ]);
   });
+
+  it('clearAll deletes every progress record, attempt and note by its id on the server', async () => {
+    const { fetchFn, calls } = makeFakeFetch([
+      { status: 200, jsonBody: [wireRecord] },
+      { status: 200, jsonBody: {} },
+      { status: 200, jsonBody: [{ id: 'a 1' }, { id: 'a2' }] },
+      { status: 200, jsonBody: {} },
+      { status: 200, jsonBody: {} },
+      { status: 200, jsonBody: [] },
+    ]);
+    await new HttpProgressRepository('http://api', fetchFn).clearAll();
+    expect(calls.filter(({ method }) => method === 'DELETE').map(({ url }) => url)).toEqual([
+      'http://api/progress/css-transitions__hover-lift',
+      'http://api/attempts/a%201',
+      'http://api/attempts/a2',
+    ]);
+  });
+
+  it('clearAll takes a 404 for a record that is already gone, and rejects on any other failure', async () => {
+    const gone = makeFakeFetch([
+      { status: 200, jsonBody: [wireRecord] },
+      { status: 404, jsonBody: {} },
+      { status: 200, jsonBody: [] },
+      { status: 200, jsonBody: [] },
+    ]);
+    await new HttpProgressRepository('http://api', gone.fetchFn).clearAll();
+    expect(gone.calls).toHaveLength(4);
+
+    const broken = makeFakeFetch([
+      { status: 200, jsonBody: [wireRecord] },
+      { status: 500, jsonBody: {} },
+    ]);
+    const error = await expectHttpError(new HttpProgressRepository('http://api', broken.fetchFn).clearAll());
+    expect(error.status).toBe(500);
+  });
 });

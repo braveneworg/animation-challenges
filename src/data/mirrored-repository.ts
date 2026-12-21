@@ -10,6 +10,9 @@ export interface MirroredRepositoryOptions {
   storage: KeyValueStorage;
 }
 
+/** `server-copy-kept`: the server could not delete its copy, which the next successful sync brings back. */
+export type ResetResult = 'cleared' | 'server-copy-kept';
+
 /**
  * localStorage is the read source of truth; HTTP is a durable mirror (spec §7.2).
  * Mirror failures degrade silently to local-only (spec §3.4) and recover via sync().
@@ -19,6 +22,8 @@ export class MirroredProgressRepository implements ProgressRepository {
   private readonly remote: SyncableProgressStore | null;
   private readonly ledger: DirtyLedger;
   private readonly inFlight = new Set<Promise<void>>();
+  /** The last sync or reset that was asked for. */
+  private lastTurn: Promise<unknown> = Promise.resolve();
 
   constructor(options: MirroredRepositoryOptions) {
     this.local = options.local;
@@ -73,8 +78,36 @@ export class MirroredProgressRepository implements ProgressRepository {
     if (remote === null) {
       return { status: 'disabled', pushed: 0, pulled: 0, errors: [] };
     }
-    await this.flush();
-    return syncWithRemote(this.local, remote, this.ledger);
+    return this.inTurn(async () => {
+      await this.flush();
+      return syncWithRemote(this.local, remote, this.ledger);
+    });
+  }
+
+  /**
+   * Deletes all progress, attempts and notes, here and on the server. This browser is cleared in any
+   * case. The deletion is not kept for later if the server fails: by then the app might be
+   * connected to another server, whose data nobody asked to delete.
+   */
+  async reset(): Promise<ResetResult> {
+    return this.inTurn(async () => {
+      // A write that is still on its way would otherwise arrive after the deletion.
+      await this.flush();
+      await this.local.clearAll();
+      try {
+        await this.remote?.clearAll();
+        return 'cleared';
+      } catch {
+        return 'server-copy-kept';
+      }
+    });
+  }
+
+  /** One at a time: a sync that has already read the server would write back what a reset deletes. */
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const turn = this.lastTurn.then(run);
+    this.lastTurn = turn.catch(() => undefined);
+    return turn;
   }
 
   private mirror(

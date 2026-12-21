@@ -13,6 +13,7 @@ import {
   type ProgressRecord,
 } from '@/data/records';
 import type { SyncableProgressStore } from '@/data/repository';
+import { sequentialForEach } from '@/lib/sequential-for-each';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -41,6 +42,8 @@ export function fromResourceId(resourceId: string): string {
 
 const wireProgressSchema = z.strictObject(progressRecordShape);
 const wireNoteSchema = z.strictObject(noteShape);
+/** All that a deletion needs, so that a malformed record can be deleted too. */
+const wireIdsSchema = z.array(z.looseObject({ id: z.string() }));
 
 function normalizeProgress(input: unknown): ParseResult<ProgressRecord> {
   const wire = parseWith(wireProgressSchema, input);
@@ -200,5 +203,21 @@ export class HttpProgressRepository implements SyncableProgressStore {
       body: JSON.stringify(profile),
     });
     return this.parseSingle(body, safeParseProfile, 'profile');
+  }
+
+  /** The profile stays: there is always one, and the next sync replaces it. */
+  clearAll(): Promise<void> {
+    return sequentialForEach(['/progress', '/attempts', '/notes'], async (collectionPath) => {
+      const body = await this.requestJson(collectionPath);
+      const items = this.parseSingle(body, (input) => parseWith(wireIdsSchema, input), `list of ${collectionPath}`);
+      await sequentialForEach(items, ({ id }) => this.deleteResource(`${collectionPath}/${encodeURIComponent(id)}`));
+    });
+  }
+
+  private async deleteResource(path: string): Promise<void> {
+    const response = await this.request(path, { method: 'DELETE' });
+    if (!response.ok && response.status !== 404) {
+      throw new HttpRepositoryError(`DELETE ${path} failed with status ${response.status}`, response.status);
+    }
   }
 }

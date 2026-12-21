@@ -18,4 +18,6 @@ export interface SyncableProgressStore extends ProgressRepository {
   listAllAttempts(): Promise<Attempt[]>;
   listNotes(): Promise<Note[]>;
   putProfile(profile: Profile): Promise<Profile>;
+  /** Deletes all progress records, attempts and notes. Settings and drafts are not part of a store. */
+  clearAll(): Promise<void>;
 }
