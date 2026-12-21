@@ -32,7 +32,7 @@ export const challenge: Challenge = {
   goals: [
     'Both layers run on a `scroll()` timeline.',
     'Their keyframes animate `transform` and nothing else.',
-    'Half-way down the page the far hills have risen 20px and the near hills 60px.',
+    'The hills rise in step with the scroll: over the full page the far hills rise 40px and the near hills 120px, and half-way down each has done half of that.',
     'The computed `top` of each layer never changes while you scroll.',
     'The two speeds read as depth, and the movement feels attached to the scroll. You judge this one yourself.',
   ],

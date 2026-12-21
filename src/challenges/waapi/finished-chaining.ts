@@ -42,8 +42,8 @@ export const challenge: Challenge = {
   goals: [
     'The parcel slides 200px to the right over 500ms.',
     'The fade does not exist until the slide has finished: while the parcel moves, it stays fully opaque.',
-    'The parcel then fades to 0.4 opacity over 400ms.',
-    'The sequence uses the `finished` promise, with no `delay` option and no timers.',
+    'The parcel then fades from full opacity to 0.4 over 400ms.',
+    'The end of the slide is what starts the fade: there is no `delay` option and no timer.',
   ],
   starter: {
     'index.ts': [

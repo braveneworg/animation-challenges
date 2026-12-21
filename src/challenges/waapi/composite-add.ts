@@ -31,7 +31,7 @@ export const challenge: Challenge = {
   estimatedMinutes: 16,
   tags: ['waapi', 'composite', 'transform', 'layering'],
   brief: [
-    'The buoy should bob up and down while it tilts from side to side. The code starts both animations, but',
+    'The buoy should bob up and down while it tilts. The code starts both animations, but',
     'the buoy only tilts.',
     '',
     'Both of them write `transform`, and the one created last wins. Keep the two animations separate, and',
@@ -39,7 +39,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'Two separate animations run on the buoy, each writing `transform` over 1000ms, forever.',
-    'The tilt uses `composite: "add"`.',
+    'The one created last, the tilt, uses `composite: "add"`.',
     'Half-way through a cycle the buoy is 16px up and tilted 8°, both at once.',
   ],
   starter: {

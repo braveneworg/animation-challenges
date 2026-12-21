@@ -39,15 +39,16 @@ export const challenge: Challenge = {
   tags: ['intersection-observer', 'reveal', 'scroll', 'transition'],
   brief: [
     'The card further down the page is meant to fade in when you scroll to it. The CSS is ready: adding the',
-    'class `visible` plays the entrance. But the class is already in the HTML, so the entrance is over long',
-    'before anyone gets there.',
+    'class `visible` plays the entrance. But the class is already in the HTML, so the card is simply there',
+    'from the start and the entrance never plays.',
     '',
     'Take `visible` out of the HTML, and add it with an `IntersectionObserver` once 20% of the card is on',
     'screen. Reveal the card once, and leave it alone after that.',
   ].join('\n'),
   goals: [
     'Before you scroll, the card is transparent and does not have the `visible` class.',
-    'Scrolling the card into view adds `visible`, and it fades in and rises 24px over 500ms.',
+    'An `IntersectionObserver` adds `visible` once 20% of the card is on screen, and not before.',
+    'The card then fades in and rises 24px, over 500ms.',
     'The card stays revealed after you scroll away from it.',
   ],
   starter: {

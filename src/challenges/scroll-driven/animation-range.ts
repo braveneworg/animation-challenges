@@ -25,7 +25,7 @@ export const challenge: Challenge = {
     '`animation-range`, make the reveal start when the card starts to enter and be complete by `cover 40%`.',
   ].join('\n'),
   goals: [
-    'The animation still runs on a `view()` timeline.',
+    'The animation still runs on a `view()` timeline, shortened with `animation-range`.',
     'The reveal starts as the card starts to enter, so at 20% of the trip it is about half revealed.',
     'From 40% of the trip onwards the card is fully opaque and in place.',
   ],

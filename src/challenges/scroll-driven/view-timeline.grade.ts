@@ -30,7 +30,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
       message: `${where}, the picture is at ${opacity} opacity`,
       hint,
     });
-    ctx.expectClose(ctx.matrix(frame).a, scale, SCALE_EPSILON, {
+    ctx.expectClose(frame.getBoundingClientRect().width / frame.offsetWidth, scale, SCALE_EPSILON, {
       message: `${where}, the picture is at ${scale * 100}% size`,
       hint,
     });

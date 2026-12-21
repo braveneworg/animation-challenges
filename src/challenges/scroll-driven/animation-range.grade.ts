@@ -23,6 +23,14 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 'view()',
   });
 
+  const rangeEnd = ctx.computed(card, 'animation-range-end');
+  ctx.expect(rangeEnd !== 'normal', {
+    message: 'The reveal is shortened with `animation-range`',
+    hint: 'Leave the keyframes alone, and add `animation-range: entry 0% cover 40%;` after `animation-timeline`.',
+    actual: rangeEnd,
+    expected: 'cover 40%',
+  });
+
   const viewportHeight = ctx.root.ownerDocument.documentElement.clientHeight;
   const opacityAt = async (progress: number): Promise<number> => {
     await ctx.scrollTo(viewScrollOffset(layoutBox(card), viewportHeight, progress));

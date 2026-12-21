@@ -1,7 +1,16 @@
 import type { GradeContext } from '@/sandbox/grade-context';
-import { scriptedAnimations } from '@/sandbox/grader-utils';
+import { forEachStep, scriptedAnimations } from '@/sandbox/grader-utils';
 
 const FROZEN_FRAME_COUNT = 5;
+/** Far less than the orbit's head start, and far more than the few frames a click takes. */
+const MAX_GAP_MS = 1000;
+const RATE_STEPS = [
+  { button: 'reverse', rate: -1, message: 'Reverse makes it run backwards' },
+  { button: 'speed', rate: -2, message: 'Double speed keeps the direction: after Reverse the rate is -2' },
+  { button: 'speed', rate: -2, message: 'Pressing Double speed again does not make it faster still' },
+  { button: 'reverse', rate: 2, message: 'Pressing Reverse again turns it forwards, still at double speed' },
+  { button: 'speed', rate: 2, message: 'Double speed keeps the direction when running forwards too' },
+] as const;
 
 /**
  * Grades `waapi/playback-control`. Every button has to act on the animation that was already
@@ -31,38 +40,42 @@ export async function grade(ctx: GradeContext): Promise<void> {
     await orbit.ready;
   };
 
+  const timeOf = (): number => (typeof orbit.currentTime === 'number' ? orbit.currentTime : Number.NaN);
+  /** Whether the clock carried on from `earlier`, allowing for the frames that passed since. */
+  const carriesOnFrom = (earlier: number): boolean => Math.abs(timeOf() - earlier) < MAX_GAP_MS;
+
+  const beforePause = timeOf();
   await press(pause);
-  const frozenAt = orbit.currentTime;
+  const frozenAt = timeOf();
   await ctx.time.stepFrames(FROZEN_FRAME_COUNT);
-  ctx.expect(orbit.playState === 'paused' && orbit.currentTime === frozenAt, {
-    message: 'Pause freezes the animation in place',
-    hint: 'Call `orbit.pause()` when it is not already paused.',
-    actual: orbit.playState,
-    expected: 'paused',
+  ctx.expect(orbit.playState === 'paused' && timeOf() === frozenAt && carriesOnFrom(beforePause), {
+    message: 'Pause freezes the animation where it is',
+    hint: 'Call `orbit.pause()` when it is not already paused, and leave `currentTime` alone.',
+    actual: `${orbit.playState}, moved from ${beforePause.toFixed(0)}ms to ${timeOf().toFixed(0)}ms`,
+    expected: 'paused, at the same moment',
   });
 
   await press(pause);
-  ctx.expect(orbit.playState === 'running', {
-    message: 'Pressing Pause again resumes it',
+  ctx.expect(orbit.playState === 'running' && carriesOnFrom(frozenAt), {
+    message: 'Pressing Pause again resumes it from the same spot',
     hint: "Check `orbit.playState === 'paused'`, and call `orbit.play()` in that case.",
-    actual: orbit.playState,
-    expected: 'running',
+    actual: `${orbit.playState}, moved from ${frozenAt.toFixed(0)}ms to ${timeOf().toFixed(0)}ms`,
+    expected: 'running, from the same moment',
   });
 
-  await press(reverse);
-  ctx.expect(orbit.playbackRate === -1 && orbit.playState === 'running', {
-    message: 'Reverse makes it run backwards',
-    hint: 'Call `orbit.reverse()`.',
-    actual: `playbackRate ${orbit.playbackRate}, ${orbit.playState}`,
-    expected: 'playbackRate -1, running',
-  });
-
-  await press(speed);
-  ctx.expect(orbit.playbackRate === -2, {
-    message: 'Double speed keeps the direction: after Reverse the rate is -2',
-    hint: 'Assigning `2` drops the minus sign. Use `2 * Math.sign(orbit.playbackRate)`.',
-    actual: orbit.playbackRate,
-    expected: -2,
+  await forEachStep(RATE_STEPS.length, async (index) => {
+    const step = RATE_STEPS[index];
+    if (step === undefined) return;
+    await press(step.button === 'reverse' ? reverse : speed);
+    ctx.expect(orbit.playbackRate === step.rate && orbit.playState === 'running', {
+      message: step.message,
+      hint:
+        step.button === 'reverse'
+          ? 'Call `orbit.reverse()`. It flips the direction and keeps the speed.'
+          : 'Keep the direction and set the speed: `2 * Math.sign(orbit.playbackRate)`.',
+      actual: `playbackRate ${orbit.playbackRate}, ${orbit.playState}`,
+      expected: `playbackRate ${step.rate}, running`,
+    });
   });
 
   const running = scriptedAnimations(ctx.animations(dot));

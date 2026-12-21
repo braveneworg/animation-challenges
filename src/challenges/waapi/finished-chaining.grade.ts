@@ -51,6 +51,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: fadeTiming === undefined ? 'no fade' : `duration ${String(fadeTiming.duration)}, delay ${fadeTiming.delay}`,
     expected: 'duration 400, delay 0',
   });
+  const firstOpacity = fade === undefined ? undefined : ctx.keyframesOf(fade)[0]?.['opacity'];
+  // Leaving the first keyframe out is fine too: it is then filled in from the parcel's own style.
+  const startsOpaque = fade !== undefined && Number(firstOpacity ?? 1) === 1;
+  ctx.expect(startsOpaque, {
+    message: 'The fade starts from full opacity, so the parcel does not flicker',
+    hint: 'The first keyframe of the fade is `opacity: 1`.',
+  });
   ctx.expect(!/\bset(?:Timeout|Interval)\b/.test(ctx.source('index.ts').replaceAll(COMMENTS, '')), {
     message: 'The sequence does not use a timer',
     hint: 'A timer only guesses when the slide ends. `slide.finished` knows.',

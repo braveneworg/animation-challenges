@@ -1,9 +1,11 @@
 import type { GradeContext } from '@/sandbox/grade-context';
-import { cssTransitionOn, forEachStep, layoutBox, pxNumber, viewScrollOffset } from '@/sandbox/grader-utils';
+import { cssTransitionOn, forEachStep, layoutBox, pxNumber } from '@/sandbox/grader-utils';
 
 const OPACITY_EPSILON = 0.02;
 const POSITION_EPSILON_PX = 0.5;
 const MAX_POLLS = 20;
+const RISE_PX = 24;
+const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*$/gm;
 
 /**
  * Grades `scroll-driven/observer-reveal`. The browser reports intersections on its own schedule, a
@@ -27,27 +29,47 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 'does not have the class, opacity 0',
   });
 
+  ctx.expectClose(ctx.matrix(card).f, RISE_PX, POSITION_EPSILON_PX, {
+    message: 'Before it is revealed, the card waits 24px below its place',
+    hint: 'Keep `transform: translateY(24px)` in the `.reveal` rule.',
+  });
+  ctx.expect(/new\s+IntersectionObserver\b/.test(ctx.source('index.ts').replaceAll(COMMENTS, '')), {
+    message: 'An `IntersectionObserver` decides when to reveal it',
+    hint: 'Create one in index.ts with `new IntersectionObserver(callback, { threshold: 0.2 })`.',
+  });
+
   const viewportHeight = ctx.root.ownerDocument.documentElement.clientHeight;
-  const centred = viewScrollOffset(layoutBox(card), viewportHeight, 0.5);
+  const box = layoutBox(card);
+  /** Scrolls until `share` of the card, as it is drawn while waiting, is on screen. */
+  const showShare = (share: number): Promise<void> =>
+    ctx.scrollTo(box.top + RISE_PX - viewportHeight + share * box.height);
+
+  await forEachStep(3, () => showShare(0.1));
+  ctx.expect(!isRevealed(), {
+    message: 'With a tenth of the card on screen, it is not revealed yet',
+    hint: 'Pass `{ threshold: 0.2 }` as the second argument of the observer.',
+  });
   await forEachStep(MAX_POLLS, async () => {
-    await ctx.scrollTo(centred);
+    await showShare(0.3);
     return !isRevealed();
   });
   ctx.expect(isRevealed(), {
-    message: 'Scrolling the card into view adds the `visible` class',
-    hint: 'Call `observer.observe(card)`, and add the class to `entry.target` when `entry.isIntersecting` is true.',
+    message: 'With more than a fifth of the card on screen, it gets the `visible` class',
+    hint: 'Call `observer.observe(card)`, use a threshold of 0.2, and add the class to `entry.target` when `entry.isIntersecting` is true.',
     actual: 'the class was never added',
-    expected: 'the class appears shortly after the card does',
+    expected: 'the class appears shortly after',
   });
 
-  const fade = cssTransitionOn(ctx.animations(card), ['opacity']);
-  const duration = fade === null ? undefined : ctx.timingOf(fade).duration;
-  ctx.expect(duration === 500, {
-    message: 'The card fades in over 500ms',
-    hint: 'Keep the transition from the starter stylesheet.',
-    actual: duration ?? 'no opacity transition',
-    expected: 500,
-  });
+  for (const property of ['opacity', 'transform']) {
+    const transition = cssTransitionOn(ctx.animations(card), [property]);
+    const duration = transition === null ? undefined : ctx.timingOf(transition).duration;
+    ctx.expect(duration === 500, {
+      message: `The reveal has a 500ms transition on \`${property}\``,
+      hint: 'Keep both transitions from the starter stylesheet.',
+      actual: duration ?? 'no transition',
+      expected: 500,
+    });
+  }
 
   await ctx.time.settle();
   ctx.expectClose(opacity(), 1, OPACITY_EPSILON, {

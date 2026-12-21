@@ -70,9 +70,9 @@ export const challenge: Challenge = {
     'Do not start a second animation. Control the one that is there.',
   ].join('\n'),
   goals: [
-    'Pause freezes the animation in place, and pressing it again resumes it.',
-    'Reverse makes the animation run backwards (`playbackRate` becomes `-1`).',
-    'Double speed sets the rate to 2 without changing direction, so after Reverse it is `-2`.',
+    'Pause freezes the animation in place, and pressing it again resumes it from the same spot.',
+    'Reverse turns the animation around every time it is pressed: `playbackRate` goes from `1` to `-1` and back.',
+    'Double speed sets the rate to 2 without changing direction, so after Reverse it is `-2`. Pressing it again changes nothing.',
     'It is the same animation object throughout; none of the buttons starts a new one.',
   ],
   starter: {

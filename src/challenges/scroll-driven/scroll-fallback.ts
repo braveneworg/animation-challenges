@@ -31,9 +31,9 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'In a browser with scroll-driven animations, `data-scroll-driver` on the root element is `native`.',
-    'There, a `scroll()` timeline drives the bar, and the script leaves the bar’s inline style alone.',
+    'There, a `scroll()` timeline inside an `@supports` block drives the bar, and the script leaves the bar’s inline style alone.',
     'The bar still tracks the page: empty at the top, half full half-way down, full at the bottom.',
-    'Other browsers get `fallback` and the scroll listener. This grader runs in a modern browser, so check that branch by reading it.',
+    'When `CSS.supports` says no, the attribute is `fallback` and the scroll listener drives the bar.',
   ],
   starter: {
     'index.ts': [

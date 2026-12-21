@@ -23,7 +23,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 500,
   });
 
+  await ctx.time.seek(0);
+  ctx.expectClose(ctx.matrix(panel).e, 0, POSITION_EPSILON_PX, {
+    message: 'The slide starts from the panel’s own place',
+    hint: 'Keep `translateX(0)` as the first keyframe.',
+  });
+
+  // Read again before any more frames run: a late hand-over would show here as a jump.
   await ctx.time.settle();
+  ctx.expectClose(ctx.matrix(panel).e, DOCKED_PX, POSITION_EPSILON_PX, {
+    message: 'The panel does not jump back when the slide ends',
+    hint: 'Commit and cancel in the same callback, in that order, so there is no frame in between.',
+  });
   await ctx.time.stepFrames(2);
 
   const leftOver = ctx.animations(panel).length;

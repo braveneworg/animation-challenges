@@ -29,11 +29,12 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const composites = animations.map((animation) =>
     animation.effect instanceof KeyframeEffect ? animation.effect.composite : 'none',
   );
-  ctx.expect(composites.includes('add'), {
-    message: 'One of them adds to what is underneath it',
-    hint: "Add `composite: 'add'` to the options of the tilt.",
+  // `getAnimations()` lists them in the order they are applied, so the last one is on top.
+  ctx.expect(composites.at(-1) === 'add', {
+    message: 'The one on top adds to what is underneath it',
+    hint: "Add `composite: 'add'` to the options of the animation created last, which is the tilt.",
     actual: composites.join(', '),
-    expected: "one 'add'",
+    expected: "'add' in last place",
   });
 
   await ctx.time.seek(500);

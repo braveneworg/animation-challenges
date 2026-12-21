@@ -11,12 +11,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
     throw new Error('the grader needs the `.note` element from the starter markup — keep the class name');
   }
 
-  const [entrance] = scriptedAnimations(ctx.animations(note));
-  ctx.expect(entrance !== undefined, {
-    message: 'The note is animated with `element.animate()`',
+  const animations = scriptedAnimations(ctx.animations(note));
+  const [entrance] = animations;
+  ctx.expect(animations.length === 1, {
+    message: 'One `element.animate()` call animates the note',
     hint: 'Call `note.animate(keyframes, options)` in index.ts.',
-    actual: ctx.animations(note).length === 0 ? 'no animation on the note' : 'only an animation declared in CSS',
-    expected: 'an animation created in JavaScript',
+    actual: `${animations.length} animation(s) created in JavaScript`,
+    expected: 'one, for both the fade and the rise',
   });
   if (entrance === undefined) return;
 
@@ -26,6 +27,12 @@ export async function grade(ctx: GradeContext): Promise<void> {
     hint: 'Pass `duration: 600` in the options. It is a number, without a unit.',
     actual: timing.duration,
     expected: 600,
+  });
+  ctx.expect(timing.delay === 0 && timing.iterations === 1, {
+    message: 'It starts at once and plays once',
+    hint: 'Leave out `delay` and `iterations`. Their defaults are what you want.',
+    actual: `delay ${timing.delay}, ${timing.iterations} iteration(s)`,
+    expected: 'delay 0, 1 iteration',
   });
   ctx.expect(timing.easing === 'ease-out', {
     message: 'The entrance uses `ease-out` easing',
@@ -45,15 +52,16 @@ export async function grade(ctx: GradeContext): Promise<void> {
     message: 'The note starts fully transparent',
     hint: 'Put `opacity: 0` in the first keyframe.',
   });
-  ctx.expectClose(ctx.matrix(note).f, 16, POSITION_EPSILON_PX, {
-    message: 'The note starts 16px below its place',
-    hint: "Put `transform: 'translateY(16px)'` in the first keyframe.",
-  });
+  const startingTop = note.getBoundingClientRect().top;
 
   await ctx.time.settle();
   ctx.expectClose(pxNumber(ctx.computed(note, 'opacity')), 1, OPACITY_EPSILON, {
     message: 'The note ends fully opaque',
     hint: 'Put `opacity: 1` in the last keyframe.',
+  });
+  ctx.expectClose(startingTop - note.getBoundingClientRect().top, 16, POSITION_EPSILON_PX, {
+    message: 'The note rises 16px into its place',
+    hint: "Go from `transform: 'translateY(16px)'` to `transform: 'translateY(0)'`.",
   });
   ctx.expectClose(ctx.matrix(note).f, 0, POSITION_EPSILON_PX, {
     message: 'The note ends in its place',
