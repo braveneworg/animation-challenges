@@ -19,11 +19,12 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const frames = syncedFrames(ctx.time, () => ctx.animations());
   let isUpright = true;
   let usesCss = false;
-  /** The angle in degrees, from 0 (front) to 180 (back). */
+  /** The angle in degrees: 0 is the front, 180 the back, and more than that is a turn the other way round. */
   const angle = (): number => {
-    const { m11, m22 } = ctx.matrix(card);
+    const { m11, m13, m22 } = ctx.matrix(card);
     isUpright &&= Math.abs(m22 - 1) <= 0.001;
-    return (Math.acos(Math.min(Math.max(m11, -1), 1)) * 180) / Math.PI;
+    const degrees = ((Math.atan2(-m13, m11) * 180) / Math.PI + 360) % 360;
+    return degrees > 359.9 ? 0 : degrees;
   };
   const sample = async (count: number): Promise<readonly number[]> => {
     const angles: number[] = [];

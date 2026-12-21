@@ -8,6 +8,8 @@ const SPRING = { stiffness: 305, damping: 21 };
 /** Both springs are at rest after about 0.7 seconds, 42 frames. */
 const SAMPLE_FRAMES = 80;
 const EPSILON_PX = 4;
+/** motion calculates the spring exactly, so the upper ball is held to its values. */
+const UPPER_EPSILON_PX = 1;
 
 /**
  * Grades the measurable part of `motion-react-basics/spring-tuning`: how far the two balls are apart
@@ -44,11 +46,11 @@ export async function grade(ctx: GradeContext): Promise<void> {
       });
       largestMiss = Math.max(largestMiss, Math.min(...misses));
     });
-    ctx.expect(largestMiss <= EPSILON_PX, {
+    ctx.expect(largestMiss <= UPPER_EPSILON_PX, {
       message: `${when}, the upper ball moves with a stiffness of 305, a damping of 21 and a mass of 1`,
       hint: 'Leave `PHYSICAL` as it is in the starter.',
-      actual: `up to ${largestMiss.toFixed(0)}px away from that spring`,
-      expected: `at most ${EPSILON_PX}px`,
+      actual: `up to ${largestMiss.toFixed(1)}px away from that spring`,
+      expected: `at most ${UPPER_EPSILON_PX}px`,
     });
     ctx.expect(largestGap <= EPSILON_PX, {
       message: `${when}, the lower ball moves like the same spring`,
@@ -75,10 +77,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
   await race('On the way there', 0, DISTANCE_PX);
   await race('On the way back', DISTANCE_PX, 0);
 
+  // A spring with physical values keeps its speed when it is interrupted. One with a `visualDuration`
+  // starts from rest again. So this shows which of them the lower ball is, whatever the source says.
+  let largestGap = 0;
+  await ctx.click(toggle);
+  await frames.play(6);
+  await ctx.click(toggle);
+  await frames.play(SAMPLE_FRAMES, () => {
+    largestGap = Math.max(largestGap, Math.abs(place(physical) - place(perceptual)));
+  });
   const code = withoutComments(ctx.source('App.tsx'));
-  const physicalCount = code.match(/\b(?:stiffness|damping|mass)\s*:/g)?.length ?? 0;
-  ctx.expect(/\bvisualDuration\s*:/.test(code) && /\bbounce\s*:/.test(code) && physicalCount === 3, {
-    message: 'The lower ball is described with `visualDuration` and `bounce`',
-    hint: "Write `{ type: 'spring', visualDuration: …, bounce: … }`, without `stiffness`, `damping` or `mass`.",
+  ctx.expect(/\bvisualDuration\b/.test(code) && /\bbounce\b/.test(code) && largestGap >= 15, {
+    message: 'The lower ball is described with `visualDuration` and `bounce`, and motion uses them',
+    hint: "Write `{ type: 'spring', visualDuration: …, bounce: … }`. With a `stiffness`, `damping` or `mass` next to them, motion ignores both.",
   });
 }

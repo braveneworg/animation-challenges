@@ -4,7 +4,7 @@ import { cssTransitionOn, forEachStep } from '@/sandbox/grader-utils';
 
 const DISTANCE_PX = 200;
 const DURATION_MS = 800;
-const FEWEST_STOPS = 12;
+const FEWEST_STOPS = 14;
 /** Straight lines between 17 stops are up to 8px away from the curve. */
 const EPSILON_PX = 12;
 /** The spring behind the formula in the brief: it swings at 12.29 per second, and decays at 7. */
@@ -37,10 +37,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   const stops = easing.startsWith('linear(') ? easing.split(',').length : 0;
   ctx.expect(stops >= FEWEST_STOPS, {
-    message: 'The easing is a `linear()` with at least 12 stops',
+    message: 'The easing is a `linear()` with at least 14 stops',
     hint: 'Work out the formula from the brief every 0.05 seconds, and list the results: `linear(0, …, 1)`.',
     actual: stops === 0 ? easing : `${stops} stops`,
-    expected: 'linear(…) with 12 stops or more',
+    expected: 'linear(…) with 14 stops or more',
   });
 
   const place = (): number => {
@@ -62,7 +62,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   ctx.expect(largestMiss <= EPSILON_PX, {
     message: 'At any moment, the card is where the spring in the brief would be',
-    hint: 'The steps in time have to be equal: 0, 0.05, 0.1, and so on up to 0.8.',
+    hint: 'The steps in time have to be equal: 0, 0.05, 0.1, and so on up to 0.8. That makes 17 stops. A loop that adds 0.05 each time can miss the last one.',
     actual: `up to ${largestMiss.toFixed(0)}px away`,
     expected: `at most ${EPSILON_PX}px`,
   });

@@ -31,10 +31,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: ctx.computed(back, 'transform'),
     expected: 'rotateY(180deg)',
   });
-  ctx.expectClose(ctx.matrix(card).m11, 1, EPSILON, {
-    message: 'At rest, the card shows its front',
-    hint: 'The turn of the card belongs to the `group-hover:` variant.',
-  });
+  ctx.expect(
+    [card, front].every((el) => Math.abs(ctx.matrix(el).m11 - 1) <= EPSILON),
+    {
+      message: 'At rest, the card shows its front',
+      hint: 'The turn of the card belongs to the `group-hover:` variant, and only the back face is turned from the start.',
+    },
+  );
 
   const expectTurn = async (when: string, to: number, hint: string): Promise<void> => {
     const transition = cssTransitionOn(ctx.animations(card), ['transform']);
