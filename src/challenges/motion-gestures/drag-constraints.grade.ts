@@ -10,7 +10,8 @@ const REST_EPSILON_PX = 1;
 
 /**
  * Grades `motion-gestures/drag-constraints` with three drags: beyond the right limit, back between the
- * limits, and beyond the left limit. Every drag also moves down, which the puck has to ignore.
+ * limits, and beyond the left limit. Every drag also moves down, which the puck
+ * has to ignore, and a last one goes straight down.
  */
 export async function grade(ctx: GradeContext): Promise<void> {
   const puck = ctx.query('.puck');
@@ -73,9 +74,19 @@ export async function grade(ctx: GradeContext): Promise<void> {
     message: 'Released there, it springs back to the limit at -100px',
     hint: 'Set `left: -100` in `dragConstraints`.',
   });
+  const down = pressPointer(puck);
+  let fallen = 0;
+  await frames.play(DRAG_FRAMES, () => {
+    fallen += 8;
+    down.moveTo(0, fallen);
+    largestDrift = Math.max(largestDrift, Math.abs(ctx.matrix(puck).f));
+  });
+  await frames.play(2);
+  largestDrift = Math.max(largestDrift, Math.abs(ctx.matrix(puck).f));
+  await drop(down);
   ctx.expect(largestDrift <= 0.1, {
     message: 'It never moves up or down',
-    hint: 'Use `drag="x"`, not `drag` alone.',
+    hint: 'Use `drag="x"`, not `drag` alone or `dragDirectionLock`.',
     actual: `${largestDrift.toFixed(1)}px`,
     expected: '0px',
   });

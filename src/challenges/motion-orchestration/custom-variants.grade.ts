@@ -27,7 +27,9 @@ export async function grade(ctx: GradeContext): Promise<void> {
     },
   );
   const samples: number[][] = SCORES.map(() => []);
+  let widest = 1;
   await frames.play(SAMPLE_FRAMES, () => {
+    for (const bar of bars) widest = Math.max(widest, 1 + Math.abs(ctx.matrix(bar).a - 1));
     for (const [index, score] of SCORES.entries()) samples[index]?.push(scaleOf(bars[index]) / (score / 100));
   });
 
@@ -41,6 +43,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: SCORES.map((score) => (score / 100).toFixed(2)).join(', '),
     },
   );
+  ctx.expect(widest <= 1.001, {
+    message: 'The bars keep their full width while they grow',
+    hint: 'Animate `scaleY`, not `scale`.',
+  });
   const runs = samples.map((progress) => linearRun(progress));
   const durations = runs.map((run) => run?.durationMs ?? Number.NaN);
   ctx.expect(
@@ -62,8 +68,16 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: '0ms each',
     },
   );
-  ctx.expect(/\bcustom\s*=/.test(withoutComments(ctx.source('App.tsx'))), {
+  const code = withoutComments(ctx.source('App.tsx'));
+  ctx.expect(/\bcustom\s*=/.test(code), {
     message: 'The bars tell the variant their score with `custom`',
     hint: 'Add `custom={score}` to each bar.',
+  });
+  const animateProps = code.match(/\banimate\s*=/g)?.length ?? 0;
+  ctx.expect(animateProps === 1, {
+    message: 'Only the chart has an `animate` prop: the bars follow it through their shared variants',
+    hint: 'Give the bars `variants={barVariants}`, and leave `animate="filled"` to the chart.',
+    actual: `${animateProps} \`animate\` props`,
+    expected: '1',
   });
 }

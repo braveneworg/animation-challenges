@@ -26,7 +26,6 @@ export async function grade(ctx: GradeContext): Promise<void> {
   if (toggle === null || stage === null || steps.length !== 3) {
     throw new Error('the grader needs `.toggle`, `.stage` and three `.step` elements — keep the class names');
   }
-  let removedInFrame = 0;
   /** Progress from hidden (0) to shown (1). An element that was removed counts as hidden. */
   const opacityOf = (el: Element): number => (el.isConnected ? pxNumber(ctx.computed(el, 'opacity')) : 0);
   const placeOf = (el: Element): number => (el.isConnected ? 1 + ctx.matrix(el).e / SHIFT_PX : 0);
@@ -36,7 +35,6 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const slides: number[][] = steps.map(() => []);
     await frames.play(SAMPLE_FRAMES, () => {
       panel.push(progressOf(opacityOf(stage)));
-      if (!stage.isConnected && removedInFrame === 0) removedInFrame = panel.length;
       for (const [index, step] of steps.entries()) {
         fades[index]?.push(progressOf(opacityOf(step)));
         slides[index]?.push(progressOf(placeOf(step)));
@@ -72,11 +70,22 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const KEEP = 'Leave the `shown` variants as they are in the starter.';
   expectRhythm('On opening, the steps fade in', entrance.fades, 'from the first to the last', KEEP);
   expectRhythm('On opening, the steps slide in', entrance.slides, 'from the first to the last', KEEP);
-  ctx.expect(startOf(entrance.fades[0]) >= endOf(entrance.panel) - 1, {
-    message: 'On opening, the first step waits until the panel is there',
+  ctx.expect(
+    startOf(entrance.panel) <= HANDOVER_MS &&
+      Math.abs((entrance.panel?.durationMs ?? Number.NaN) - 200) <= TIME_EPSILON_MS,
+    {
+      message: 'On opening, the panel fades in at once, at an even pace over 200ms',
+      hint: KEEP,
+      actual: entrance.panel === null ? 'no even fade' : `${entrance.panel.durationMs.toFixed(0)}ms`,
+      expected: '200ms',
+    },
+  );
+  const wait = startOf(entrance.fades[0]) - endOf(entrance.panel);
+  ctx.expect(wait >= -1 && wait <= HANDOVER_MS, {
+    message: 'On opening, the first step starts when the panel is there',
     hint: KEEP,
     actual: `panel there at ${endOf(entrance.panel).toFixed(0)}ms, step from ${startOf(entrance.fades[0]).toFixed(0)}ms on`,
-    expected: 'the step begins after the panel',
+    expected: 'the step begins where the panel ends',
   });
 
   await ctx.click(toggle);

@@ -7,6 +7,19 @@ const REST_EPSILON_PX = 0.5;
 /** motion hands a pointer position over in the next frame, so the tray may be one move behind. */
 const FOLLOW_FRAMES = 2;
 
+const STIFFNESS = 300;
+const DAMPING = 30;
+/**
+ * How far a spring with a mass of 1 is from its target after `seconds`. It starts `offset` away from
+ * the target, with a speed of `velocity` in pixels per second.
+ */
+function springOffset(offset: number, velocity: number, seconds: number): number {
+  const decay = DAMPING / 2;
+  const frequency = Math.sqrt(STIFFNESS - decay ** 2);
+  const swing = (velocity + decay * offset) / frequency;
+  return Math.exp(-decay * seconds) * (offset * Math.cos(frequency * seconds) + swing * Math.sin(frequency * seconds));
+}
+
 interface Pan {
   name: string;
   pxPerFrame: number;
@@ -93,15 +106,24 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
     const released = position();
     pointer.release();
-    await frames.play(2);
-    const distance = Math.abs(pan.rest - released);
-    ctx.expect(Math.abs(position() - released) <= distance * 0.5 + allowedLag, {
-      message: `After ${pan.name}, the tray sets off from where it was released`,
-      hint: "Use `animate(x, target, { type: 'spring', … })`, not `x.set(target)`.",
-      actual: `at ${position().toFixed(0)}px two frames later`,
-      expected: `still close to ${released.toFixed(0)}px`,
+    let frame = 0;
+    let largestMiss = 0;
+    await frames.play(REST_FRAMES, () => {
+      frame += 1;
+      // The glide may start two frames late, and with any speed between 0 and that of the pointer.
+      const allowed = [0, pan.pxPerFrame * 60].flatMap((velocity) =>
+        [0, 1, 2].map((late) => pan.rest + springOffset(released - pan.rest, velocity, Math.max(0, frame - late) / 60)),
+      );
+      const miss = Math.max(Math.min(...allowed) - position(), position() - Math.max(...allowed));
+      largestMiss = Math.max(largestMiss, miss);
     });
-    await frames.play(REST_FRAMES);
+    const allowedMiss = Math.abs(pan.rest - released) * 0.03 + allowedLag;
+    ctx.expect(largestMiss <= allowedMiss, {
+      message: `After ${pan.name}, the tray glides from where it was released, with a spring`,
+      hint: "Use `animate(x, target, { type: 'spring', stiffness: 300, damping: 30 })`, not a duration and not `x.set(target)`.",
+      actual: `up to ${largestMiss.toFixed(0)}px away from where that spring would be`,
+      expected: `at most ${allowedMiss.toFixed(0)}px`,
+    });
     ctx.expectClose(position(), pan.rest, REST_EPSILON_PX, {
       message: `After ${pan.name}, it rests at ${pan.rest}px, because ${pan.why}`,
       hint: 'Take `x.get() + info.velocity.x * 0.2`, round it to a multiple of `CELL`, and keep it between `MIN_X` and 0.',

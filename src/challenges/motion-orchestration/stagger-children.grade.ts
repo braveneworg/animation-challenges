@@ -58,7 +58,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     );
   }
 
-  ctx.expect(!/\bdelay\s*:/.test(withoutComments(ctx.source('App.tsx'))), {
+  ctx.expect(!/\bdelay\b/.test(withoutComments(ctx.source('App.tsx'))), {
     message: 'No tile has a `delay` of its own',
     hint: 'Let the parent work out the delays, with `delayChildren` in its `shown` variant.',
   });
