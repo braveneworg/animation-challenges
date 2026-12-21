@@ -177,6 +177,7 @@ export function buildGradeContext(deps: GradeContextDeps): GradeContext {
       forceReflow(el);
       el.classList.add(SIMULATED_HOVER_CLASS);
       el.dispatchEvent(new PointerEvent('pointerover', pointerInit({ x: 0, y: 0 }, 0)));
+      el.dispatchEvent(new PointerEvent('pointerenter', { ...pointerInit({ x: 0, y: 0 }, 0), bubbles: false }));
       el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       el.dispatchEvent(new MouseEvent('mouseenter'));
       forceReflow(el);
@@ -193,6 +194,7 @@ export function buildGradeContext(deps: GradeContextDeps): GradeContext {
     async unhover(el: Element): Promise<void> {
       el.classList.remove(SIMULATED_HOVER_CLASS);
       el.dispatchEvent(new PointerEvent('pointerout', pointerInit({ x: 0, y: 0 }, 0)));
+      el.dispatchEvent(new PointerEvent('pointerleave', { ...pointerInit({ x: 0, y: 0 }, 0), bubbles: false }));
       el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
       el.dispatchEvent(new MouseEvent('mouseleave'));
       forceReflow(el);

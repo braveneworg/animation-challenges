@@ -96,6 +96,21 @@ test('hover toggles rewritten :hover rules and styleAt scrubs a transition', asy
   await ctx.unhover(el);
 });
 
+test('hover and unhover send pointerenter and pointerleave, which stay on the element', async () => {
+  const { ctx } = makeContext('<div class="gc-outer"><div class="gc-inner"></div></div>');
+  const [outer, inner] = [ctx.query('.gc-outer'), ctx.query('.gc-inner')];
+  if (outer === null || inner === null) throw new Error('query missed');
+  const seen: string[] = [];
+  for (const type of ['pointerenter', 'pointerleave']) {
+    inner.addEventListener(type, () => seen.push(type));
+    outer.addEventListener(type, () => seen.push(`outer ${type}`));
+  }
+  await ctx.hover(inner);
+  expect(seen).toEqual(['pointerenter']);
+  await ctx.unhover(inner);
+  expect(seen).toEqual(['pointerenter', 'pointerleave']);
+});
+
 test('animations/keyframesOf/timingOf introspect WAAPI on a specific element', () => {
   const { ctx } = makeContext('<div class="gc-w"></div><div class="gc-x"></div>');
   const el = ctx.query('.gc-w');
