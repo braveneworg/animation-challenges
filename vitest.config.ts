@@ -4,6 +4,22 @@ import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import { CATALOG_TEST_TIMEOUT_MS } from './src/challenges/catalog-timeouts.ts';
 import viteConfig from './vite.config.ts';
 
+// The dependencies the sandbox frame reaches only at runtime: the import map's specifiers plus the
+// Tailwind JIT. Vitest's browser mode crawls test files, not sandbox.html, so without this it meets
+// them mid-run on a cold cache, re-optimizes, and serves a second copy of React to frames still
+// holding the first ("Cannot read properties of null (reading 'useContext')"). `vite dev` is
+// unaffected: sandbox.html and the vendor modules are build inputs, which it scans up front.
+// scripts/sandbox-deps.test.mjs fails if an import-map specifier or the Tailwind JIT is missing.
+const SANDBOX_LAZY_DEPS = [
+  'react',
+  'react/jsx-runtime',
+  'react-dom',
+  'react-dom/client',
+  'motion',
+  'motion/react',
+  '@tailwindcss/browser',
+];
+
 // Extends the app's real Vite config rather than restating it, so plugins, aliases, and any
 // future build settings apply to tests automatically instead of having to be duplicated by hand.
 // The browser projects do not re-declare `plugins: [react()]`: `extends: true` already inherits
@@ -17,6 +33,7 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    optimizeDeps: { include: SANDBOX_LAZY_DEPS },
     test: {
       projects: [
         {
