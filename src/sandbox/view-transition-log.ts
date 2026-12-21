@@ -8,15 +8,24 @@ export interface ViewTransitionLog {
 /**
  * Records calls of `document.startViewTransition`, and lets them through to the browser.
  *
- * `onStart` is called just before each one. The page has not been changed at that moment, so a
- * grader can tell a change made inside the update callback from one made too early.
+ * `onUpdate` is called when the browser has taken its picture of the old page, just before the update
+ * function of the submission. If the page has already changed by then, the change was made outside
+ * that function, and the picture shows it too. Looking at the page any earlier would miss that,
+ * because the picture is taken some time after the call.
  */
-export function logViewTransitions(onStart?: () => void): ViewTransitionLog {
+export function logViewTransitions(onUpdate?: () => void): ViewTransitionLog {
+  if (!('startViewTransition' in document)) {
+    throw new Error('the grader needs a browser with view transitions, such as Chrome');
+  }
   const native = document.startViewTransition.bind(document);
   const started: ViewTransition[] = [];
-  document.startViewTransition = (...args: Parameters<typeof native>) => {
-    onStart?.();
-    const transition = native(...args);
+  document.startViewTransition = (...[options]: Parameters<typeof native>) => {
+    const update = typeof options === 'function' ? options : options?.update;
+    const recorded: ViewTransitionUpdateCallback = () => {
+      onUpdate?.();
+      return update?.();
+    };
+    const transition = native(typeof options === 'object' ? { ...options, update: recorded } : recorded);
     started.push(transition);
     return transition;
   };

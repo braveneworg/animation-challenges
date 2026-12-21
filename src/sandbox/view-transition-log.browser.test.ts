@@ -8,7 +8,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('records every transition, still runs it, and calls back before the page is changed', async () => {
+const skip = async (transition: ViewTransition): Promise<void> => {
+  transition.skipTransition();
+  await transition.ready.catch(() => undefined);
+};
+
+test('records every transition, still runs it, and calls back before the update', async () => {
   document.body.textContent = 'before';
   const seen: (string | null)[] = [];
   const log = logViewTransitions(() => seen.push(document.body.textContent));
@@ -22,8 +27,31 @@ test('records every transition, still runs it, and calls back before the page is
   expect(seen).toEqual(['before']);
   expect(log.started).toEqual([transition]);
   expect(document.body.textContent).toBe('after');
-  transition.skipTransition();
-  await transition.ready.catch(() => undefined);
+  await skip(transition);
+});
+
+test('sees a change that was made outside the update function, even right after the call', async () => {
+  document.body.textContent = 'before';
+  const seen: (string | null)[] = [];
+  ({ restore } = logViewTransitions(() => seen.push(document.body.textContent)));
+  const transition = document.startViewTransition();
+  document.body.textContent = 'too early';
+  await transition.updateCallbackDone;
+  expect(seen).toEqual(['too early']);
+  await skip(transition);
+});
+
+test('accepts an object with an update function, and waits for its promise', async () => {
+  ({ restore } = logViewTransitions());
+  const transition = document.startViewTransition({
+    update: async () => {
+      await Promise.resolve();
+      document.body.textContent = 'after';
+    },
+  });
+  await transition.updateCallbackDone;
+  expect(document.body.textContent).toBe('after');
+  await skip(transition);
 });
 
 test('finds the animations of the snapshots, and no others', async () => {
