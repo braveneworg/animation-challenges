@@ -1,3 +1,4 @@
+import { persistentFramesFor } from '@/sandbox/persistent-frames';
 import { forEachStep } from '@/sandbox/sequence';
 
 /** One virtual frame. Exact division — stepped time accumulates no rounding drift. */
@@ -46,55 +47,6 @@ export class VirtualClock {
     this.#queue = [];
     for (const frame of frames) frame.callback(this.#now);
   }
-
-  /**
-   * Runs what is pending once more, for a clock that is going away. An animation library that is
-   * waiting for a frame marks itself idle again only when that frame runs. Errors are dropped: they
-   * belong to a submission that is already gone, and must not be reported against the next one.
-   */
-  drain(): void {
-    const frames = this.#queue;
-    this.#queue = [];
-    for (const frame of frames) {
-      try {
-        frame.callback(this.#now);
-      } catch {
-        // See above: this submission is no longer being graded.
-      }
-    }
-    this.#queue = [];
-  }
-}
-
-interface FrameFunctions {
-  readonly request: typeof requestAnimationFrame;
-  readonly cancel: typeof cancelAnimationFrame;
-  /** Where frames go: the installed virtual clock, or the browser while there is none. */
-  clock: VirtualClock | null;
-}
-
-const frameFunctionsByWindow = new WeakMap<Window, FrameFunctions>();
-
-/**
- * One pair of frame functions per window, for as long as the window lives. An animation library
- * keeps the `requestAnimationFrame` it finds when it loads, and it loads once per document, so a new
- * function for every mount would leave it scheduling into a clock nobody advances.
- */
-function frameFunctionsFor(win: Window & typeof globalThis): FrameFunctions {
-  const existing = frameFunctionsByWindow.get(win);
-  if (existing !== undefined) return existing;
-  const nativeRequest = win.requestAnimationFrame.bind(win);
-  const nativeCancel = win.cancelAnimationFrame.bind(win);
-  const created: FrameFunctions = {
-    clock: null,
-    request: (callback) => (created.clock === null ? nativeRequest(callback) : created.clock.request(callback)),
-    cancel: (handle) => {
-      if (created.clock === null) nativeCancel(handle);
-      else created.clock.cancel(handle);
-    },
-  };
-  frameFunctionsByWindow.set(win, created);
-  return created;
 }
 
 export interface TimeController {
@@ -134,6 +86,7 @@ export function installTimeController(
   win: Window & typeof globalThis,
   mode: 'virtual' | 'real',
 ): InstalledTimeController {
+  const persistentFrames = persistentFramesFor(win);
   const nativeRaf = win.requestAnimationFrame.bind(win);
   const nativeCancelRaf = win.cancelAnimationFrame.bind(win);
   const nativeSetTimeout = win.setTimeout.bind(win);
@@ -153,14 +106,15 @@ export function installTimeController(
     });
 
   const clock = new VirtualClock();
-  const frames = frameFunctionsFor(win);
   const scrubbed = new Set<Animation>();
   let baselineFlushed = false;
 
   if (mode === 'virtual') {
-    frames.clock = clock;
-    win.requestAnimationFrame = frames.request;
-    win.cancelAnimationFrame = frames.cancel;
+    persistentFrames.driveWith(clock);
+    win.requestAnimationFrame = (callback: FrameRequestCallback): number => clock.request(callback);
+    win.cancelAnimationFrame = (handle: number): void => {
+      clock.cancel(handle);
+    };
     Object.defineProperty(win.performance, 'now', { configurable: true, value: (): number => clock.now() });
     win.Date.now = (): number => epochBase + clock.now();
   }
@@ -226,8 +180,7 @@ export function installTimeController(
 
   const uninstall = (): void => {
     if (mode !== 'virtual') return;
-    clock.drain();
-    frames.clock = null;
+    persistentFrames.driveWith(null);
     win.requestAnimationFrame = nativeRaf;
     win.cancelAnimationFrame = nativeCancelRaf;
     Reflect.deleteProperty(win.performance, 'now');

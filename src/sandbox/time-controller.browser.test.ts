@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 
+import { persistentFramesFor } from '@/sandbox/persistent-frames';
 import { installTimeController, type InstalledTimeController } from '@/sandbox/time-controller';
 
 let fixture: HTMLElement | null = null;
@@ -142,44 +143,46 @@ test('uninstall restores native rAF and performance.now', async () => {
   installed = null;
 });
 
-// Animation libraries keep the `requestAnimationFrame` they find when they first load, and one
-// frame document loads them once for many mounts.
-test('a requestAnimationFrame captured under one clock is driven by the next clock too', async () => {
-  installed = installTimeController(window, 'virtual');
-  const captured = window.requestAnimationFrame;
-  installed.uninstall();
+test("a page's own frames end with their clock, including a loop that awaits its frames", async () => {
   installed = installTimeController(window, 'virtual');
   let calls = 0;
-  captured(() => {
+  const loop = async (): Promise<void> => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     calls += 1;
-  });
-  await installed.controller.stepFrames(1);
-  expect(calls).toBe(1);
-});
-
-test('a captured requestAnimationFrame is the real one while no virtual clock is installed', async () => {
-  installed = installTimeController(window, 'virtual');
-  const captured = window.requestAnimationFrame;
-  installed.uninstall();
-  installed = null;
-  await expect(new Promise((resolve) => captured(resolve))).resolves.toBeGreaterThan(0);
-});
-
-test('uninstall runs a pending frame, so a scheduler waiting for it is not stuck, and then drops the loop', async () => {
-  installed = installTimeController(window, 'virtual');
-  const request = window.requestAnimationFrame;
-  let calls = 0;
-  const loop = (): void => {
-    calls += 1;
-    request(loop);
+    await loop();
   };
-  request(() => {
-    throw new Error('a callback of the submission that is going away');
-  });
-  request(loop);
+  void loop();
+  await installed.controller.stepFrames(1);
+  const callsBefore = calls;
   installed.uninstall();
-  expect(calls).toBe(1);
   installed = installTimeController(window, 'virtual');
   await installed.controller.stepFrames(3);
-  expect(calls).toBe(1);
+  expect(callsBefore).toBeGreaterThan(0);
+  expect(calls).toBe(callsBefore);
+});
+
+test('a persistent frame that is pending when its clock goes away runs once, on the next clock', async () => {
+  const frames = persistentFramesFor(window);
+  installed = installTimeController(window, 'virtual');
+  const timestamps: number[] = [];
+  frames.request((now) => timestamps.push(now));
+  installed.uninstall();
+  installed = installTimeController(window, 'virtual');
+  await installed.nativeNextFrame();
+  await installed.nativeNextFrame();
+  expect(timestamps).toEqual([]);
+  await installed.controller.stepFrames(2);
+  expect(timestamps).toEqual([0]);
+});
+
+test('persistent frames come from the browser while there is no virtual clock, and can be cancelled', async () => {
+  const frames = persistentFramesFor(window);
+  let cancelledRan = false;
+  frames.cancel(
+    frames.request(() => {
+      cancelledRan = true;
+    }),
+  );
+  await expect(new Promise((resolve) => frames.request(resolve))).resolves.toBeGreaterThan(0);
+  expect(cancelledRan).toBe(false);
 });
