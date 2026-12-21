@@ -3,7 +3,7 @@ import { startHarness } from '@/sandbox/harness';
 
 // DEVIATION FROM THE BRIEF'S LITERAL two-line file — documented, not a lint/type workaround.
 // Under `pnpm test:browser` only, `@vitest/browser`'s dev-server plugin unconditionally rewrites
-// every dynamic `import()` call in every file it serves (harness.ts's entry-module import,
+// every dynamic `import()` call in every file it serves (mounted-stage.ts's entry-module import,
 // tailwind-loader.ts's `import('@tailwindcss/browser')`) into
 // `globalThis["__vitest_browser_runner__"].wrapDynamicImport(() => import(...))`. That global is
 // only ever installed in vitest's OWN top-level test window; this document is a same-origin but

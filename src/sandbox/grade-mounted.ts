@@ -19,11 +19,16 @@ export interface GradeMountedDeps {
   nativePerformanceNow: () => number;
 }
 
+interface GradeRequest {
+  challengeId: string;
+  timeoutMs: number;
+}
+
 /** Runs the grader of `challengeId` against the mounted `payload`, for at most `timeoutMs`. */
 export async function gradeMounted(
   deps: GradeMountedDeps,
   payload: MountPayload,
-  { challengeId, timeoutMs }: { challengeId: string; timeoutMs: number },
+  { challengeId, timeoutMs }: GradeRequest,
 ): Promise<GradeRunReport> {
   const { win, doc, stage, mounted, environment, setEnvironment, onRemounted } = deps;
   const { nativeSetTimeout, nativePerformanceNow } = deps;

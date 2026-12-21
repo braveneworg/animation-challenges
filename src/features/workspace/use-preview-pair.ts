@@ -17,16 +17,14 @@ export interface PreviewPairApi {
   recreatePreviews: () => void;
 }
 
-/** The learner's preview, and next to it the target: the reference solution, executed. */
-export function usePreviewPair({
-  challenge,
-  prepare,
-  isDesktop,
-}: {
+interface PreviewPairOptions {
   challenge: Challenge;
   prepare: Prepare;
   isDesktop: boolean;
-}): PreviewPairApi {
+}
+
+/** The learner's preview, and next to it the target: the reference solution, executed. */
+export function usePreviewPair({ challenge, prepare, isDesktop }: PreviewPairOptions): PreviewPairApi {
   const reducedMotionPreview = useSettingsStore((state) => state.settings.reducedMotionPreview);
   const environment = useMemo(() => previewEnvironment(reducedMotionPreview), [reducedMotionPreview]);
   const yours = usePreviewFrame({ environment, enabled: true });
@@ -56,7 +54,7 @@ export function usePreviewPair({
   targetEnabledRef.current = targetEnabled;
 
   // Crossing the desktop/mobile breakpoint swaps the entire pane tree (the `isDesktop` branch in
-  // the JSX below): React unmounts the old output container divs and mounts new ones, destroying
+  // `WorkspaceLayout`): React unmounts the old output container divs and mounts new ones, destroying
   // the iframes attached to them out from under usePreviewFrame, whose mount effect only re-runs
   // on [enabled, environment, generation] — container identity isn't one of its signals, so
   // `status` keeps reading 'ready' against a frame that is no longer attached to anything. Bumping

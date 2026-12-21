@@ -101,10 +101,10 @@ describe('writes', () => {
 describe('mirror() settle handlers never produce an unhandled rejection', () => {
   it('a storage failure while marking a failed mirror write dirty is swallowed, and the caller promise still resolves', async () => {
     const dirtyStorage = new FakeStorage();
-    dirtyStorage.failSetItem = true; // markDirty's writeDirty will throw every time
+    dirtyStorage.failSetItem = true; // DirtyLedger.mark's write will throw every time
     const local = new LocalProgressRepository(new MemoryStorage(), { now: NOW });
     const remote = new FakeRemoteStore();
-    remote.failUpserts = true; // forces mirror()'s error branch, which calls markDirty
+    remote.failUpserts = true; // forces mirror()'s error branch, which calls DirtyLedger.mark
     const mirrored = new MirroredProgressRepository({ local, remote, storage: dirtyStorage });
 
     const rejections: unknown[] = [];

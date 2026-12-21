@@ -78,7 +78,7 @@ describe('sync() never throws on a local storage failure', () => {
   });
 
   it('finalizing dirty bookkeeping through a failing storage still resolves sync() without throwing', async () => {
-    // finalizeDirty's write is unconditional on every sync() call, and in production `local`
+    // DirtyLedger.settle's write is unconditional on every sync() call, and in production `local`
     // and the mirror's own dirty-tracking `storage` are frequently the SAME backing storage
     // (see createAppRepository) — so a real quota-exceeded error hits this write too, not just
     // the two call sites above. Guarding it is still "dirty bookkeeping degrading silently."
