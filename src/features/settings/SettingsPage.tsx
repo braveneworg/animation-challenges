@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { invalidateAllData } from '@/data/queries';
-import { GRADER_TIMEOUT_MS_MAX, GRADER_TIMEOUT_MS_MIN } from '@/data/records';
+import { DEFAULT_API_BASE_URL, GRADER_TIMEOUT_MS_MAX, GRADER_TIMEOUT_MS_MIN } from '@/data/records';
 import { settingsFormResolver, type SettingsFormValues } from '@/data/settings-form';
 import { clearProgressData, createBrowserStorage } from '@/data/storage';
 import { useSettingsStore } from '@/stores';
@@ -102,9 +102,9 @@ export function SettingsPage(): React.JSX.Element {
 
         <div className="space-y-1">
           <Label htmlFor="settings-api">API base URL</Label>
-          <Input id="settings-api" type="text" placeholder="http://localhost:3001" {...form.register('apiBaseUrl')} />
+          <Input id="settings-api" type="text" placeholder={DEFAULT_API_BASE_URL} {...form.register('apiBaseUrl')} />
           <p className="text-muted-foreground text-xs">
-            The optional JSON Server mirror (pnpm server). Leave empty to work purely locally.
+            The optional JSON Server mirror, which pnpm dev starts. Leave empty to work purely locally.
           </p>
           {form.formState.errors.apiBaseUrl ? (
             <p role="alert" className="text-destructive text-sm">

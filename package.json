@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently --kill-others --names app,server --prefix-colors blue,green \"vite\" \"pnpm server\"",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -24,7 +24,7 @@
     "test:catalog": "vitest run --project catalog",
     "test:scripts": "node --test scripts/*.test.mjs",
     "verify": "pnpm typecheck && pnpm lint && pnpm lint:no-disable && pnpm format:check && pnpm test && pnpm test:catalog && pnpm test:scripts",
-    "server": "node server/db.seed.ts --if-missing && json-server server/db.json --port 3001",
+    "server": "node server/db.seed.ts --if-missing && json-server server/db.json --port 3002",
     "seed": "node server/db.seed.ts",
     "prepare": "husky"
   },
@@ -74,6 +74,7 @@
     "@vitejs/plugin-react": "6.0.5",
     "@vitest/browser": "4.1.10",
     "@vitest/browser-playwright": "4.1.10",
+    "concurrently": "10.0.4",
     "husky": "9.1.7",
     "json-server": "1.0.0-beta.15",
     "lint-staged": "17.3.0",

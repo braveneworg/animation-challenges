@@ -35,6 +35,11 @@ export default defineConfig({
       '@': resolve(rootDir, 'src'),
     },
   },
+  // A port of its own: the sibling challenge apps default to 5173 and may run at the same time.
+  // Failing when it is taken beats moving, because saved progress belongs to the browser origin.
+  server: { port: 5174, strictPort: true },
+  // `preview` inherits strictPort from `server` unless told otherwise.
+  preview: { strictPort: false },
   build: {
     rollupOptions: {
       // The six vendor entries below are reached only through sandbox.html's import map at

@@ -65,7 +65,8 @@ export interface SettingsRecord {
 
 export const GRADER_TIMEOUT_MS_MIN = 1000;
 export const GRADER_TIMEOUT_MS_MAX = 30_000;
-export const DEFAULT_API_BASE_URL = 'http://localhost:3001';
+/** The port `pnpm server` listens on. Not json-server's usual 3001, which the sibling challenge apps use. */
+export const DEFAULT_API_BASE_URL = 'http://localhost:3002';
 
 export const SETTINGS_DEFAULTS: SettingsRecord = {
   theme: 'system',
