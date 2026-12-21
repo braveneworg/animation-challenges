@@ -1,4 +1,8 @@
 import type { GradeContext } from '@/sandbox/grade-context';
+import { pxNumber } from '@/sandbox/grader-utils';
+
+/** Green over red. Amber is about 0.73, and orange is about half that. */
+const MIN_AMBER_GREEN = 0.58;
 
 interface Dot {
   scene: Element;
@@ -14,15 +18,19 @@ function dotOf(ctx: GradeContext): Dot {
   return { scene, pulse };
 }
 
-/** Which family the dot's fill belongs to. Drawn to a pixel, because Tailwind's colours compute to `oklch()`. */
-function fillOf(ctx: GradeContext, el: Element): 'blue' | 'amber' | 'neither' {
+/** Paints a colour to one pixel and reads it back, because Tailwind's colours compute to `oklch()`. */
+function rgbaOf(color: string): readonly number[] {
   const canvas = new OffscreenCanvas(1, 1).getContext('2d');
   if (canvas === null) throw new Error('this browser cannot draw to an offscreen canvas');
-  canvas.fillStyle = ctx.computed(el, 'background-color');
+  canvas.fillStyle = color;
   canvas.fillRect(0, 0, 1, 1);
-  const [red = 0, green = 0, blue = 0] = canvas.getImageData(0, 0, 1, 1).data;
+  return [...canvas.getImageData(0, 0, 1, 1).data];
+}
+
+function familyOf(color: string): 'blue' | 'amber' | 'neither' {
+  const [red = 0, green = 0, blue = 0] = rgbaOf(color);
   if (blue > green && green > red) return 'blue';
-  if (red > green && green > blue) return 'amber';
+  if (red > green && green > blue && green / red > MIN_AMBER_GREEN) return 'amber';
   return 'neither';
 }
 
@@ -39,17 +47,32 @@ function isGlowing(ctx: GradeContext, el: Element): boolean {
 export async function grade(ctx: GradeContext): Promise<void> {
   const setDark = async (scene: Element, dark: boolean): Promise<void> => {
     scene.classList.toggle('dark', dark);
-    await ctx.time.stepFrames(1);
+    // Lets a colour transition finish. The endless glow does not hold this up.
+    await ctx.time.settle();
   };
   const expectFill = (pulse: Element, expected: 'blue' | 'amber', message: string, hint: string): void => {
-    const actual = fillOf(ctx, pulse);
-    ctx.expect(actual === expected, { message, hint, actual, expected });
+    const fill = familyOf(ctx.computed(pulse, 'background-color'));
+    const glow = familyOf(ctx.computed(pulse, 'color'));
+    ctx.expect(fill === expected && glow === expected, {
+      message,
+      hint,
+      actual: `dot ${fill}, glow ${glow}`,
+      expected: `dot ${expected}, glow ${expected}`,
+    });
   };
 
+  // Tailwind recompiles the first time it meets the `dark` class, which would undo the forced motion
+  // preference. Meeting it now means the remount below applies the preference to the final sheet.
+  await setDark(dotOf(ctx).scene, true);
   await ctx.setReducedMotion(false);
   const moving = dotOf(ctx);
   await setDark(moving.scene, false);
-  expectFill(moving.pulse, 'blue', 'By default the dot is sky blue', 'Keep `bg-sky-500` as the base colour.');
+  expectFill(
+    moving.pulse,
+    'blue',
+    'By default the dot and its glow are sky blue',
+    'Keep `bg-sky-500 text-sky-500` as the base colours.',
+  );
   ctx.expect(isGlowing(ctx, moving.pulse), {
     message: 'By default the glow repeats forever',
     hint: 'Keep `animate-glow` on the dot.',
@@ -59,8 +82,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
   expectFill(
     moving.pulse,
     'amber',
-    'With the `dark` class on the scene, the dot is amber',
-    'Add `dark:bg-amber-400`, and `@custom-variant dark (&:where(.dark, .dark *));` so that `dark:` follows the class.',
+    'With the `dark` class on the scene, the dot and its glow are amber',
+    'Add `dark:bg-amber-400 dark:text-amber-400`, and `@custom-variant dark (&:where(.dark, .dark *));` so that `dark:` follows the class.',
   );
   ctx.expect(isGlowing(ctx, moving.pulse), {
     message: 'In dark mode the dot keeps glowing',
@@ -76,11 +99,11 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: `${ctx.animations(still.pulse).length} running animation(s)`,
       expected: 'none',
     });
-    ctx.expect(hasVisibleRing(ctx.computed(still.pulse, 'box-shadow')), {
+    ctx.expect(hasVisibleRing(ctx, still.pulse), {
       message: `With reduced motion, a still ring replaces the glow in ${theme} mode`,
       hint: 'Add `motion-reduce:ring-4`, so the dot keeps its emphasis without moving.',
       actual: ctx.computed(still.pulse, 'box-shadow'),
-      expected: 'a box-shadow with a spread',
+      expected: 'a ring or an outline',
     });
   };
   await setDark(still.scene, false);
@@ -89,7 +112,22 @@ export async function grade(ctx: GradeContext): Promise<void> {
   expectStillRing('dark');
 }
 
-/** Tailwind composes `box-shadow` from several layers and leaves unused ones at zero size, so "not none" proves nothing. */
-function hasVisibleRing(boxShadow: string): boolean {
-  return [...boxShadow.matchAll(/(-?[\d.]+)px/g)].some((match) => Number(match[1]) > 0);
+/**
+ * A ring is a shadow with spread, or an outline. Tailwind composes `box-shadow` from several layers
+ * and leaves the unused ones transparent and zero-sized, so "not none" proves nothing.
+ */
+function hasVisibleRing(ctx: GradeContext, el: Element): boolean {
+  const isVisible = (color: string): boolean => (rgbaOf(color)[3] ?? 0) > 0;
+  const outlined =
+    ctx.computed(el, 'outline-style') !== 'none' &&
+    pxNumber(ctx.computed(el, 'outline-width')) > 0 &&
+    isVisible(ctx.computed(el, 'outline-color'));
+  const layers = ctx.computed(el, 'box-shadow').split(/,(?![^(]*\))/);
+  return (
+    outlined ||
+    layers.some((layer) => {
+      const [, , , spread = 0] = [...layer.matchAll(/(-?[\d.]+)px/g)].map((match) => Number(match[1]));
+      return spread > 0 && isVisible(layer.replaceAll(/-?[\d.]+px|inset/g, '').trim());
+    })
+  );
 }

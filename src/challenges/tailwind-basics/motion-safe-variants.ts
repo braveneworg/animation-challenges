@@ -18,7 +18,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'With no motion preference, the spinner turns endlessly at full opacity.',
-    'With reduced motion, the spinner does not animate at all.',
+    'With reduced motion, the spinner stays on the page but does not animate.',
     'With reduced motion, the spinner is dimmed to 60% opacity (`motion-reduce:opacity-60`).',
   ],
   starter: {
@@ -60,7 +60,8 @@ export const challenge: Challenge = {
     '### The pattern',
     '',
     'Prefer `motion-safe:` for adding motion over `motion-reduce:animate-none` for taking it away. The',
-    'first makes stillness the default, so an animation you forget to think about cannot leak through.',
+    'first starts from stillness: if you forget the other half, people who asked for less motion still',
+    'get none.',
     '`accessibility/reduced-motion-swap` makes the same trade in plain CSS: replace the motion, do not',
     'just delete it.',
   ].join('\n'),

@@ -1,7 +1,7 @@
 import type { GradeContext } from '@/sandbox/grade-context';
 import { cssTransitionOn, pxNumber } from '@/sandbox/grader-utils';
 
-const REVEAL_PROPERTIES = ['opacity', 'transform', 'translate'];
+const REVEAL_PROPERTIES = [['opacity'], ['translate', 'transform']] as const;
 const OFFSET_PX = 8;
 const POSITION_EPSILON_PX = 0.5;
 const OPACITY_EPSILON = 0.02;
@@ -29,22 +29,16 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   await ctx.hover(card);
 
-  const transition = cssTransitionOn(ctx.animations(arrow), REVEAL_PROPERTIES);
-  ctx.expect(transition !== null, {
-    message: 'Hovering the card starts a transition on the arrow',
-    hint: 'Put `group` on the card, and use `group-hover:` instead of `hover:` on the arrow.',
-    actual: 'the arrow did not react to the card being hovered',
-    expected: 'a transition on opacity and translate',
-  });
-  if (transition === null) return;
-
-  const duration = ctx.timingOf(transition).duration;
-  ctx.expect(duration === 300, {
-    message: 'The reveal takes 300ms',
-    hint: 'Keep `transition duration-300` on the arrow.',
-    actual: duration,
-    expected: 300,
-  });
+  for (const properties of REVEAL_PROPERTIES) {
+    const transition = cssTransitionOn(ctx.animations(arrow), properties);
+    const duration = transition === null ? undefined : ctx.timingOf(transition).duration;
+    ctx.expect(duration === 300, {
+      message: `Hovering the card starts a 300ms transition on the arrow's \`${properties[0]}\``,
+      hint: 'Put `group` on the card, use `group-hover:` instead of `hover:` on the arrow, and keep `transition duration-300`, which covers both properties.',
+      actual: duration ?? 'no transition',
+      expected: 300,
+    });
+  }
 
   await ctx.time.seek(150);
   const midOpacity = opacity();

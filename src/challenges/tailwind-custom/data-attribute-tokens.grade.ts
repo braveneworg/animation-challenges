@@ -5,18 +5,24 @@ const ENTER_MS = 300;
 const EXIT_MS = 250;
 const OPACITY_EPSILON = 0.02;
 const SCALE_EPSILON = 0.02;
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g;
 
 /** Grades `tailwind-custom/data-attribute-tokens`: open, close, and catch the panel while it is still leaving. */
 export async function grade(ctx: GradeContext): Promise<void> {
   const trigger = ctx.query('.trigger');
   const panel = ctx.query('.panel');
-  if (trigger === null || panel === null) {
+  if (trigger === null || !(panel instanceof HTMLElement)) {
     throw new Error('the grader needs the `.trigger` and `.panel` elements from the starter — keep both class names');
   }
 
   const state = (): string => String(panel.getAttribute('data-state'));
   const animationNamed = (name: string): Animation | undefined =>
     ctx.animations(panel).find((candidate) => candidate instanceof CSSAnimation && candidate.animationName === name);
+
+  ctx.expect(/--animate-pop-exit\s*:/.test(ctx.source('theme.css').replaceAll(CSS_COMMENT, '')), {
+    message: 'The theme defines an `--animate-pop-exit` token',
+    hint: 'Add `--animate-pop-exit: pop-exit 250ms ease-in both;` inside `@theme`, next to the enter token.',
+  });
 
   await ctx.click(trigger);
   const enter = animationNamed('pop-enter');
@@ -53,7 +59,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     message: 'The exit fades the panel out completely',
     hint: 'End the `pop-exit` keyframes at `opacity: 0`.',
   });
-  ctx.expectClose(ctx.matrix(panel).a, 0.9, SCALE_EPSILON, {
+  ctx.expectClose(panel.getBoundingClientRect().width / panel.offsetWidth, 0.9, SCALE_EPSILON, {
     message: 'The exit shrinks the panel to 90%',
     hint: 'End the `pop-exit` keyframes at `transform: scale(0.9)`.',
   });

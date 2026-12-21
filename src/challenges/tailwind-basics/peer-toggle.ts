@@ -19,7 +19,7 @@ export const challenge: Challenge = {
   goals: [
     'Checking the box slides the knob 24px to the right (`peer-checked:translate-x-6`).',
     'Unchecking it slides the knob back to where it started.',
-    'The slide is a 200ms transition.',
+    'The slide is a 200ms transition in both directions.',
     'There is no JavaScript: no script and no inline event handler.',
   ],
   starter: {

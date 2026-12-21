@@ -50,8 +50,8 @@ export const challenge: Challenge = {
     'To see dark mode, add `dark` to the `scene` element and press Run.',
   ].join('\n'),
   goals: [
-    'By default the dot is sky blue and its glow repeats forever.',
-    'Adding the `dark` class to the scene turns the dot amber, and it keeps glowing.',
+    'By default the dot and its glow are sky blue, and the glow repeats forever.',
+    'Adding the `dark` class to the scene turns the dot and its glow amber, and it keeps glowing.',
     'With reduced motion the glow stops and a still ring takes its place, in light and dark alike.',
   ],
   starter: {

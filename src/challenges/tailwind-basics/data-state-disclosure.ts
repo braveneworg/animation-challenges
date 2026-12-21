@@ -34,7 +34,7 @@ export const challenge: Challenge = {
     'While closed, the panel is fully transparent and sits 8px above its place.',
     'When `data-state` becomes `open`, the panel fades in and slides down 8px into place.',
     'When it returns to `closed`, the panel fades out again.',
-    'The change is a 300ms transition.',
+    'Both changes are 300ms transitions, in both directions.',
   ],
   starter: {
     'index.html': [

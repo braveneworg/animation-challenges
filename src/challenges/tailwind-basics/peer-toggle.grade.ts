@@ -24,25 +24,19 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const restingLeft = knob.getBoundingClientRect().left;
   const travel = (): number => knob.getBoundingClientRect().left - restingLeft;
 
+  const expectSlide = (action: string): void => {
+    const transition = cssTransitionOn(ctx.animations(knob), TRANSFORM_FAMILY);
+    const duration = transition === null ? undefined : ctx.timingOf(transition).duration;
+    ctx.expect(duration === 200, {
+      message: `${action} the box starts a 200ms slide`,
+      hint: 'Add `peer` to the checkbox, and `transition-transform duration-200 peer-checked:translate-x-6` to the knob. Only the last class goes behind `peer-checked:`.',
+      actual: duration ?? 'no transition on the knob',
+      expected: 200,
+    });
+  };
+
   await ctx.click(checkbox);
-
-  const transition = cssTransitionOn(ctx.animations(knob), TRANSFORM_FAMILY);
-  ctx.expect(transition !== null, {
-    message: 'Checking the box starts a transition on the knob',
-    hint: 'Add `peer` to the checkbox, and `transition-transform peer-checked:translate-x-6` to the knob.',
-    actual: `the knob is ${travel().toFixed(1)}px from where it started, with no transition running`,
-    expected: 'a transition on translate',
-  });
-  if (transition === null) return;
-
-  const duration = ctx.timingOf(transition).duration;
-  ctx.expect(duration === 200, {
-    message: 'The slide takes 200ms',
-    hint: 'Add `duration-200` to the knob.',
-    actual: duration,
-    expected: 200,
-  });
-
+  expectSlide('Checking');
   await ctx.time.settle();
   ctx.expectClose(travel(), TRAVEL_PX, POSITION_EPSILON_PX, {
     message: 'When checked, the knob rests 24px to the right',
@@ -50,6 +44,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
 
   await ctx.click(checkbox);
+  expectSlide('Unchecking');
   await ctx.time.settle();
   ctx.expectClose(travel(), 0, POSITION_EPSILON_PX, {
     message: 'When unchecked again, the knob returns to where it started',

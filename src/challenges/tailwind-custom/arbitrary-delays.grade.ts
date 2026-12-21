@@ -38,6 +38,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
   });
 
+  const last = items[ITEM_COUNT - 1];
+  if (last instanceof HTMLElement) {
+    last.style.setProperty('--i', '1');
+    const delay = pxNumber(ctx.computed(last, 'animation-delay')) * 1000;
+    ctx.expect(delay === STEP_MS, {
+      message: 'The delay follows `--i`: set the last item to 1, and its delay becomes 120ms',
+      hint: 'Compute the delay from `var(--i)` instead of writing the number for each item.',
+      actual: delay,
+      expected: STEP_MS,
+    });
+  }
+
   await ctx.time.settle();
   items.forEach((item, index) => {
     ctx.expectClose(pxNumber(ctx.computed(item, 'opacity')), 1, OPACITY_EPSILON, {
