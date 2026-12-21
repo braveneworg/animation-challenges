@@ -23,7 +23,7 @@ export const challenge: Challenge = {
     'A sample one step later (850ms) reads a strictly greater width — by at least half a character.',
   ],
   starter: {
-    'index.html': '<span class="caption">$ npm run build</span>\n',
+    'index.html': '<span class="caption">$ pnpm run build</span>\n',
     'styles.css': [
       '.caption {',
       '  display: inline-block;',
@@ -48,7 +48,7 @@ export const challenge: Challenge = {
     ].join('\n'),
   },
   solution: {
-    'index.html': '<span class="caption">$ npm run build</span>\n',
+    'index.html': '<span class="caption">$ pnpm run build</span>\n',
     'styles.css': [
       '.caption {',
       '  display: inline-block;',

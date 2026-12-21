@@ -20,8 +20,8 @@ export const challenge: Challenge = {
   goals: [
     'Two `@keyframes` animations run at once: `bob` (a vertical translate) and `sway` (a rotation), both 800ms, linear, looping forever.',
     '`animation-composition` is `replace, add` — `bob` replaces as usual, but `sway` adds on top of it instead of overwriting it.',
-    'At the midpoint of the cycle, the bob’s translation is still visibly present.',
-    'At the same instant, the sway’s rotation is also visibly present — both effects show at once.',
+    'At the midpoint of the cycle, the bob’s translation is still there: 12px up.',
+    'At the same instant, the sway’s rotation is there too: 6° clockwise. Both effects show at once.',
   ],
   starter: {
     'index.html': '<div class="leaf" aria-hidden="true"></div>\n',

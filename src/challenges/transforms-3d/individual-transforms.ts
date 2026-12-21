@@ -21,7 +21,7 @@ export const challenge: Challenge = {
   goals: [
     'The badge is positioned with the individual `translate` property: `0px 12px`.',
     'The badge is sized with the individual `scale` property: `1.1`.',
-    'Hovering starts a transition on `rotate` specifically — not on `transform`.',
+    'Hovering starts a 300ms transition on `rotate` specifically — not on `transform`.',
     'Mid-transition, the rotation is between 0.5° and 7.5° while `translate` stays exactly `0px 12px`, untouched.',
     'The hover state ends at exactly `rotate: 8deg`.',
   ],

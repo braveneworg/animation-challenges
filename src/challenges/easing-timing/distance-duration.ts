@@ -20,7 +20,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'Clicking "Go" starts a transition on each runner: 200ms for the 80px runner, 400ms for the 160px runner, 800ms for the 320px runner.',
-    'At 150ms into the move, every runner has covered the same distance — the shared 0.4px/ms rate makes their perceived speed identical.',
+    'At 150ms into the move, every runner has covered the same distance — 60px, because the rate is 0.4px/ms and the timing is `linear`.',
     'Each runner settles at its own full distance: 80px, 160px, and 320px.',
   ],
   starter: {

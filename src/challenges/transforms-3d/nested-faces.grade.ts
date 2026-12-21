@@ -3,7 +3,7 @@ import { cssTransitionOn } from '@/sandbox/grader-utils';
 
 const ROTATION_EPSILON = 0.02;
 const TRANSLATE_Z_EPSILON = 0.5;
-const COS_35 = Math.cos((35 * Math.PI) / 180);
+const EXPECTED_ROTATION = new DOMMatrix('rotateY(35deg)');
 
 /**
  * Grades `transforms-3d/nested-faces`. `transform-style: preserve-3d` on `.stack` never shows up in
@@ -64,7 +64,11 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
 
   await ctx.time.settle();
-  ctx.expectClose(ctx.matrix(stack).m11, COS_35, ROTATION_EPSILON, {
+  ctx.expectClose(ctx.matrix(stack).m13, EXPECTED_ROTATION.m13, ROTATION_EPSILON, {
+    message: 'The rotation is around the Y axis, turning the right-hand side away',
+    hint: 'Use `rotateY(35deg)`. A plain `rotate(35deg)` turns the stack in its own plane.',
+  });
+  ctx.expectClose(ctx.matrix(stack).m11, EXPECTED_ROTATION.m11, ROTATION_EPSILON, {
     message: 'Hovering the scene rotates the stack 35° around Y',
     hint: 'The hover rule is `transform: rotateY(35deg)`.',
   });

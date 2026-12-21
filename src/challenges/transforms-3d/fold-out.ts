@@ -2,7 +2,7 @@ import type { Challenge } from '@/challenges/types';
 
 export const challenge: Challenge = {
   id: 'transforms-3d/fold-out',
-  title: 'Hinging from the right edge',
+  title: 'Hinging from the top edge',
   categoryId: 'transforms-3d',
   difficulty: 'intermediate',
   tech: ['css', 'ts'],
@@ -134,7 +134,7 @@ export const challenge: Challenge = {
     '',
     '`transform-origin` is the point every rotation pivots around, and it defaults to the element’s own',
     'center (`50% 50%`). Rotating around the center means half the flap swings toward the viewer while',
-    'the other half swings away — the card visibly bulges through its own middle. Moving the origin to',
+    'the other half swings away — the flap turns through its own middle. Moving the origin to',
     '`top` (`50% 0%`, which resolves to `80px 0px` on a 160px-wide flap) makes the top edge the pivot:',
     'nothing above it moves, and the whole flap swings down from that line, like a real hinge.',
     '',
@@ -144,11 +144,10 @@ export const challenge: Challenge = {
     'right in the starter. That is deliberate: the lesson here is entirely about WHERE a rotation',
     'pivots, not how far it turns, so the starter isolates that one property.',
     '',
-    '### The series',
+    '### Related',
     '',
     'Where `transforms-3d/nested-faces` asked whether children keep their depth through a parent’s',
-    'rotation, this challenge asks where a single element’s OWN rotation is centered — the other half',
-    'of `transform-origin`’s job.',
+    'rotation, this one asks where a single element’s OWN rotation is centered.',
   ].join('\n'),
   gradeMode: 'auto',
   hints: [

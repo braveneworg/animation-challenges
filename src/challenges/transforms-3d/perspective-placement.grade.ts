@@ -2,7 +2,8 @@ import type { GradeContext } from '@/sandbox/grade-context';
 
 const ROTATION_EPSILON = 0.02;
 const SHARED_M34_EPSILON = 0.0001;
-const LOCAL_M34_EPSILON = 0.0002;
+const LOCAL_M34_EPSILON = 0.00005;
+const EXPECTED_ROTATION = new DOMMatrix('rotateY(30deg)');
 const COS_30 = Math.cos((30 * Math.PI) / 180);
 // `perspective(600px) rotateY(30deg)` composes the two matrices, so the projective term is not the
 // perspective matrix's own `-1/600` in isolation — it is scaled by the following rotation's cosine.
@@ -35,6 +36,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: perspective,
     expected: '600px',
   });
+
+  for (const card of [...sharedCards, ...localCards]) {
+    ctx.expectClose(ctx.matrix(card).m13, EXPECTED_ROTATION.m13, ROTATION_EPSILON, {
+      message: 'Every card turns the same way: +30° around Y',
+      hint: 'Keep `rotateY(30deg)` on both scenes, with a positive angle.',
+    });
+  }
 
   for (const card of sharedCards) {
     const matrix = ctx.matrix(card);

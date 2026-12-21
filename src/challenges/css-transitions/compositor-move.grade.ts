@@ -24,6 +24,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   }
 
   const restingLeft = ctx.computed(box, 'left');
+  const restingEdge = box.getBoundingClientRect().left;
 
   await ctx.hover(box);
 
@@ -80,5 +81,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
   ctx.expectClose(ctx.matrix(box).a, 1.25, SCALE_EPSILON, {
     message: 'The hover state ends 1.25x wider',
     hint: 'Use `transform: … scaleX(1.25)` in `.box:hover`.',
+  });
+  ctx.expectClose(ctx.matrix(box).d, 1, SCALE_EPSILON, {
+    message: 'The box does not grow taller',
+    hint: 'Use `scaleX(1.25)`, not `scale(1.25)`.',
+  });
+  ctx.expectClose(box.getBoundingClientRect().left - restingEdge, 200, POSITION_EPSILON_PX, {
+    message: "The box's left edge travels exactly 200px",
+    hint: 'A scale grows from the centre by default, which pulls the left edge back. Set `transform-origin: left`.',
   });
 }

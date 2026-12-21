@@ -116,7 +116,7 @@ export const challenge: Challenge = {
   hints: [
     '`@keyframes` animations do not retarget on interruption — this needs to be a `transition`, not an `animation`.',
     'Declare the transition on EACH state with its own duration: 300ms `ease-in` on the resting `.drawer` rule (closing), 600ms `ease-out` on `.cabinet:hover .drawer` (opening).',
-    'To test the reversal by hand: hover the cabinet, wait a moment, then move the pointer away mid-slide — the drawer should turn around exactly where it is, never snap.',
+    'Delete the `@keyframes`. Use `.drawer { transition: transform 300ms ease-in; }` and `.cabinet:hover .drawer { transition: transform 600ms ease-out; }`, with the open position in the hover rule.',
   ],
   relatedIds: ['interruption-state/reversible-hover', 'css-transitions/hover-lift'],
 };

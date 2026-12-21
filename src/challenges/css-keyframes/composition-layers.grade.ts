@@ -68,6 +68,6 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   ctx.expectClose(matrix.b, SIN_6_DEGREES, ROTATION_EPSILON, {
     message: "At the same instant, `sway`'s rotation is also visibly present",
-    hint: 'The rotation shows up in the transform matrix regardless of composition — this checks the translation was not also lost.',
+    hint: 'Keep `rotate(6deg)` at 50% of the `sway` keyframes, and `sway` second in the animation list.',
   });
 }

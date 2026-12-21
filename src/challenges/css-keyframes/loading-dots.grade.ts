@@ -88,7 +88,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   ctx.expect(atTrough === 2, {
     message: 'At 450ms, the other two dots are both at opacity ≈0.5 — a third of a cycle apart from the peak',
-    hint: 'The -300ms and -600ms dots should be a third and two-thirds of the way through their next cycle at this instant.',
+    hint: 'At this instant the -300ms and -600ms dots are five-sixths and one-sixth of the way through their cycles, equally far from the peak.',
     actual: `${atTrough} of ${EXPECTED_DOT_COUNT} dots near opacity 0.5 — readings: [${opacities.join(', ')}]`,
     expected: '2',
   });

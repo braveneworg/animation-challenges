@@ -40,6 +40,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: ctx.animations(badge).length === 0 ? 'no animations after hover' : 'animations on other properties only',
     expected: 'a CSS transition on rotate',
   });
+  const duration = transition === null ? undefined : ctx.timingOf(transition).duration;
+  ctx.expect(duration === 300, {
+    message: 'The rotation takes 300ms',
+    hint: 'Give the `rotate` transition a duration of 300ms: `transition: rotate 300ms ease;`.',
+    actual: duration ?? 'no rotate transition',
+    expected: 300,
+  });
 
   await ctx.time.seek(150);
   const midRotateMatch = ROTATE_PATTERN.exec(ctx.computed(badge, 'rotate'));

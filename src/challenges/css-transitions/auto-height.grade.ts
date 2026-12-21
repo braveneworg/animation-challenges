@@ -7,8 +7,8 @@ const MID_FLIGHT_MARGIN_PX = 4;
 
 /**
  * Grades `css-transitions/auto-height`: opening the disclosure should animate `grid-template-rows`
- * from `0fr` to `1fr` continuously — never `height: auto`, which the starter uses and which cannot be
- * interpolated, so it snaps instead of gliding.
+ * from `0fr` to `1fr` continuously — never `height: auto`, which the starter uses and which is not
+ * interpolated by default, so it snaps instead of gliding.
  */
 export async function grade(ctx: GradeContext): Promise<void> {
   const trigger = ctx.query('.trigger');
@@ -22,7 +22,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   ctx.expectClose(panelInner.getBoundingClientRect().height, 0, HEIGHT_EPSILON_PX, {
     message: 'The panel starts fully collapsed',
-    hint: 'The closed row track should be `grid-template-rows: 0fr` before `.open` is added, and the inner element needs `min-height: 0` to actually shrink to it.',
+    hint: 'The closed row track should be `grid-template-rows: 0fr` before `.open` is added, and the inner element needs `overflow: hidden` to shrink to it and clip its text.',
   });
 
   const fullHeight = panelInner.scrollHeight;
@@ -32,7 +32,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const transition = cssTransitionOn(ctx.animations(panel), ['grid-template-rows']);
   ctx.expect(transition !== null, {
     message: 'Opening starts a transition on `grid-template-rows`',
-    hint: '`height: auto` cannot be transitioned — animate `grid-template-rows` from `0fr` to `1fr` instead.',
+    hint: 'By default `height: auto` cannot be transitioned — animate `grid-template-rows` from `0fr` to `1fr` instead.',
     actual: ctx.animations(panel).length === 0 ? 'no animations on .panel' : 'animations on other properties only',
     expected: 'a CSS transition on grid-template-rows',
   });
@@ -50,7 +50,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const upperBound = fullHeight - MID_FLIGHT_MARGIN_PX;
   ctx.expect(midHeight > lowerBound && midHeight < upperBound, {
     message: 'Half-way through, the panel is partially open — neither collapsed nor at full height',
-    hint: '`grid-template-rows` interpolates continuously between `0fr` and `1fr`; `height: auto` cannot, which is why it snaps instead of animating through this range.',
+    hint: '`grid-template-rows` interpolates continuously between `0fr` and `1fr`; `height: auto` does not by default, which is why it snaps instead of animating through this range.',
     actual: `${midHeight}px`,
     expected: `strictly between ${lowerBound}px and ${upperBound}px`,
   });

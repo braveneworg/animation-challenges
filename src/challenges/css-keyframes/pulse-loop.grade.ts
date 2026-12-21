@@ -71,7 +71,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     hint: 'Put `opacity: 0.6` in the 50% keyframe alongside the scale.',
   });
 
-  await ctx.time.seek(1200);
+  // 1200ms exactly is already the next cycle's `from` frame, so stop just short of it.
+  await ctx.time.seek(1199);
   ctx.expectClose(ctx.matrix(dot).a, 1, SCALE_EPSILON, {
     message: 'At the end of the cycle the dot is back to normal size',
     hint: 'The `to` (100%) keyframe is `transform: scale(1)`, matching the `from` frame so the loop has no seam.',

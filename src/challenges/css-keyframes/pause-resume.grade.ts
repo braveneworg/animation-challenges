@@ -1,6 +1,7 @@
 import type { GradeContext } from '@/sandbox/grade-context';
 
 const FROZEN_FRAME_COUNT = 5;
+const PAUSE_AT_MS = 500;
 
 function findSpinAnimation(ctx: GradeContext, spinner: Element): Animation | null {
   return (
@@ -49,13 +50,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 'duration 2000ms, iterations Infinity',
   });
 
+  // Move off 0deg first: a restart is only distinguishable from a resume if the pause is not at zero.
+  if (initial !== null) initial.currentTime = PAUSE_AT_MS;
   await ctx.click(toggle);
 
-  ctx.expect(ctx.animations(spinner).length === 1, {
+  ctx.expect(ctx.animations(spinner).length === 1 && findSpinAnimation(ctx, spinner) === initial, {
     message: 'Clicking "Pause" keeps the SAME animation alive — it is not destroyed',
     hint: "`style.animation = 'none'` cancels the animation outright. Toggle a class instead: `.spinner.paused { animation-play-state: paused; }`.",
-    actual: `${ctx.animations(spinner).length} animations on .spinner after pausing`,
-    expected: '1',
+    actual:
+      ctx.animations(spinner).length === 1
+        ? 'one animation (compare it with the original: a replacement does not count)'
+        : `${ctx.animations(spinner).length} animations on .spinner after pausing`,
+    expected: 'the original animation, and only that one',
   });
 
   const paused = findSpinAnimation(ctx, spinner);
@@ -79,10 +85,21 @@ export async function grade(ctx: GradeContext): Promise<void> {
   await ctx.click(toggle);
 
   const resumed = findSpinAnimation(ctx, spinner);
-  ctx.expect(resumed !== null && resumed.playState === 'running', {
+  ctx.expect(resumed !== null && resumed === initial && resumed.playState === 'running', {
     message: 'Clicking "Resume" continues the same animation — `playState` goes back to `running`',
     hint: 'Toggling the `.paused` class off should be the only thing that changes.',
-    actual: resumed === null ? 'no spin animation found' : `playState: ${resumed.playState}`,
-    expected: 'playState: running',
+    actual:
+      resumed === null
+        ? 'no spin animation found'
+        : `playState: ${resumed.playState}, ${resumed === initial ? 'the original animation' : 'a new animation'}`,
+    expected: 'playState: running, the original animation',
+  });
+
+  const resumedAt = currentTimeMs(resumed);
+  ctx.expect(after !== null && resumedAt !== null && resumedAt >= after, {
+    message: 'It continues from where it was paused, not from the start',
+    hint: 'Do not reset `currentTime` or rebuild the animation when resuming. Removing the paused state is enough.',
+    actual: `${String(resumedAt)}ms after resuming`,
+    expected: `${String(after)}ms or later`,
   });
 }
