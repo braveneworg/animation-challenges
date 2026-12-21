@@ -1,0 +1,49 @@
+import { afterEach, expect, test } from 'vitest';
+
+import { trackLayoutReads, type LayoutReadTracker } from '@/sandbox/layout-reads';
+
+let tracker: LayoutReadTracker | null = null;
+
+afterEach(() => {
+  tracker?.restore();
+  tracker = null;
+});
+
+test('counts reads of layout properties and of layout methods', () => {
+  tracker = trackLayoutReads();
+  const el = document.body;
+  void el.offsetWidth;
+  void el.clientHeight;
+  void el.scrollHeight;
+  el.getBoundingClientRect();
+  expect(tracker.count()).toBe(4);
+});
+
+test('still returns the real measurements', () => {
+  const expected = document.body.offsetWidth;
+  tracker = trackLayoutReads();
+  expect(document.body.offsetWidth).toBe(expected);
+  expect(document.body.getBoundingClientRect().width).toBe(expected);
+});
+
+test('does not count reads made inside untracked, even when the callback throws', () => {
+  const active = trackLayoutReads();
+  tracker = active;
+  expect(active.untracked(() => document.body.offsetWidth)).toBeGreaterThan(0);
+  expect(() =>
+    active.untracked(() => {
+      throw new Error('measuring failed');
+    }),
+  ).toThrow('measuring failed');
+  expect(active.count()).toBe(0);
+  void document.body.offsetWidth;
+  expect(active.count()).toBe(1);
+});
+
+test('restore puts the native members back', () => {
+  const nativeRect = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect');
+  const nativeWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+  trackLayoutReads().restore();
+  expect(Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect')).toEqual(nativeRect);
+  expect(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')).toEqual(nativeWidth);
+});
