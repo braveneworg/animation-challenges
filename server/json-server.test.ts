@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createAppRepository } from '@/data/app-repository';
+import { HttpProgressRepository } from '@/data/http-repository';
 import type { MirroredProgressRepository } from '@/data/mirrored-repository';
 import { initialProgressRecord } from '@/data/progress-transitions';
 import type { Attempt, Note, ProgressRecord } from '@/data/records';
@@ -67,14 +68,18 @@ async function startServer(database: unknown): Promise<void> {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   if (server.stdout === null) throw new Error('JSON Server has no output to wait for');
-  await once(server.stdout, 'data'); // printed once it listens
+  const listening = once(server.stdout, 'data').then(() => true);
+  const exited = once(server, 'exit').then(() => false);
+  if (!(await Promise.race([listening, exited]))) throw new Error('JSON Server did not start');
   apiBaseUrl = `http://localhost:${port}`;
 }
 
 async function stopServer(): Promise<void> {
-  const exited = once(server, 'exit');
-  server.kill();
-  await exited;
+  if (server.exitCode === null) {
+    const exited = once(server, 'exit');
+    server.kill();
+    await exited;
+  }
   await rm(folder, { recursive: true });
 }
 
@@ -125,6 +130,13 @@ describe('the app with a real JSON Server', () => {
     await browser.flush();
 
     expect((await readDatabase()).progress.map(({ status }) => status)).toEqual(['attempted']);
+  });
+
+  it('stores an attempt once, also when it is sent twice at the same time', async () => {
+    const repo = new HttpProgressRepository(apiBaseUrl, fetch);
+    await Promise.all([repo.addAttempt(attempt), repo.addAttempt(attempt)]);
+
+    expect((await readDatabase()).attempts).toHaveLength(1);
   });
 
   it('deletes everything on a reset, and nothing comes back', async () => {

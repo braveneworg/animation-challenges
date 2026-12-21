@@ -150,12 +150,30 @@ describe('HttpProgressRepository', () => {
       failures: [],
       durationMs: 5,
     };
-    const { fetchFn, calls } = makeFakeFetch([{ status: 201, jsonBody: attempt }]);
+    const { fetchFn, calls } = makeFakeFetch([
+      { status: 200, jsonBody: [] },
+      { status: 201, jsonBody: attempt },
+    ]);
     const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
     expect(await repo.addAttempt(attempt)).toEqual(attempt);
-    expect(calls[0]?.method).toBe('POST');
-    expect(calls[0]?.url).toBe('http://localhost:3001/attempts');
-    expect(calls[0]?.body).toContain('"attemptId":"id-1"');
+    expect(calls[1]?.method).toBe('POST');
+    expect(calls[1]?.url).toBe('http://localhost:3001/attempts');
+    expect(calls[1]?.body).toContain('"attemptId":"id-1"');
+  });
+
+  it('sends only the last of several saves that wait for the same challenge', async () => {
+    const { fetchFn, calls } = makeFakeFetch([
+      { status: 200, jsonBody: [wireRecord] },
+      { status: 200, jsonBody: wireRecord },
+      { status: 200, jsonBody: [wireRecord] },
+      { status: 200, jsonBody: wireRecord },
+    ]);
+    const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
+    const running = repo.upsertProgress({ ...record, attempts: 1 });
+    await Promise.resolve(); // the first one has started
+    await Promise.all([running, ...[2, 3, 4].map((attempts) => repo.upsertProgress({ ...record, attempts }))]);
+    const bodies = calls.filter(({ method }) => method === 'PUT').map(({ body }) => body);
+    expect(bodies).toEqual([JSON.stringify({ ...record, attempts: 1 }), JSON.stringify({ ...record, attempts: 4 })]);
   });
 
   it('lists an attempt once under its own id, and one without such an id under that of the server', async () => {

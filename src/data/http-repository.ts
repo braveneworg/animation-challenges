@@ -23,7 +23,8 @@ function storedAt(collection: string, storedId: string): string {
 /** The copy on JSON Server. See wire-records.ts for how its ids relate to those of the app. */
 export class HttpProgressRepository implements SyncableProgressStore {
   private readonly client: JsonClient;
-  private readonly lastSaves = new Map<string, Promise<void>>();
+  private readonly lastTurns = new Map<string, Promise<void>>();
+  private readonly newestSaves = new Map<string, ProgressRecord | Note>();
 
   constructor(baseUrl: string, fetchFn: FetchLike, options: JsonClientOptions = {}) {
     this.client = new JsonClient(baseUrl, fetchFn, options);
@@ -47,7 +48,14 @@ export class HttpProgressRepository implements SyncableProgressStore {
   }
 
   async addAttempt(a: Attempt): Promise<Attempt> {
-    await this.client.send('POST', '/attempts', { ...a, attemptId: a.id }, acceptAnything);
+    const path = `/attempts?attemptId=${encodeURIComponent(a.id)}`;
+    await this.inTurn(path, async () => {
+      // A sync can send an attempt that is already on its way.
+      const storedIds = await this.client.get(path, parseStoredIds);
+      if (storedIds.length === 0) {
+        await this.client.send('POST', '/attempts', { ...a, attemptId: a.id }, acceptAnything);
+      }
+    });
     return a;
   }
 
@@ -81,13 +89,12 @@ export class HttpProgressRepository implements SyncableProgressStore {
     });
   }
 
-  /**
-   * Replaces what is stored for the challenge, or adds it. One at a time for each challenge: two
-   * saves in a row would otherwise both find nothing, and both add a record.
-   */
+  /** Replaces what is stored for the challenge, or adds it. A newer save takes the place of a waiting one. */
   private saveForChallenge(collection: KeyedCollection, item: ProgressRecord | Note): Promise<void> {
     const path = ofChallenge(collection, item.challengeId);
-    const save = async (): Promise<void> => {
+    this.newestSaves.set(path, item);
+    return this.inTurn(path, async () => {
+      if (this.newestSaves.get(path) !== item) return;
       const storedIds = await this.client.get(path, parseStoredIds);
       if (storedIds.length === 0) {
         await this.client.send('POST', collection, item, acceptAnything);
@@ -97,9 +104,13 @@ export class HttpProgressRepository implements SyncableProgressStore {
       await sequentialForEach(storedIds, async (storedId) => {
         await this.client.send('PUT', storedAt(collection, storedId), item, acceptAnything);
       });
-    };
-    const saving = (this.lastSaves.get(path) ?? Promise.resolve()).then(save, save);
-    this.lastSaves.set(path, saving);
-    return saving;
+    });
+  }
+
+  /** One at a time for each path: two in a row would otherwise both find nothing, and both add a record. */
+  private inTurn(path: string, run: () => Promise<void>): Promise<void> {
+    const turn = (this.lastTurns.get(path) ?? Promise.resolve()).then(run, run);
+    this.lastTurns.set(path, turn);
+    return turn;
   }
 }

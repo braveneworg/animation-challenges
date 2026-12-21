@@ -18,7 +18,7 @@ export interface FailureSummary {
 }
 
 export interface ProgressRecord {
-  /** Always === challengeId; a separate field only because JSON Server keys resources by `id`. */
+  /** Always === challengeId; a separate field because the sync matches every kind of record by `id`. */
   id: string;
   challengeId: string;
   status: ProgressStatus;

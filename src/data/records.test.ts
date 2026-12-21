@@ -26,6 +26,12 @@ describe('DEFAULT_API_BASE_URL', () => {
   });
 });
 
+describe('`pnpm server`', () => {
+  it('runs JSON Server without file watching, which can lose a record', () => {
+    expect(packageJsonSource).toMatch(/NODE_ENV=production json-server /);
+  });
+});
+
 function assertFailure<T>(result: ParseResult<T>): asserts result is { success: false; issues: string[] } {
   if (result.success) throw new Error('expected the parse to fail');
 }
