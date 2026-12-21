@@ -15,29 +15,30 @@ export function pressPointer(el: Element): PressedPointer {
   const { left, top, width, height } = el.getBoundingClientRect();
   const start = { x: left + width / 2, y: top + height / 2 };
   let point = start;
-  const send = (type: string, buttons: number): void => {
-    el.dispatchEvent(
-      new PointerEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        pointerId: 1,
-        isPrimary: true,
-        clientX: point.x,
-        clientY: point.y,
-        buttons,
-      }),
-    );
+  /** Like a real mouse, it sends every pointer event together with its mouse event. */
+  const send = (type: 'down' | 'move' | 'up'): void => {
+    const init: MouseEventInit = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX: point.x,
+      clientY: point.y,
+      buttons: type === 'up' ? 0 : 1,
+    };
+    const button = type === 'move' ? -1 : 0;
+    const pointer = { pointerId: 1, isPrimary: true, pointerType: 'mouse', button };
+    el.dispatchEvent(new PointerEvent(`pointer${type}`, { ...init, ...pointer }));
+    el.dispatchEvent(new MouseEvent(`mouse${type}`, init));
   };
 
-  send('pointerdown', 1);
+  send('down');
   return {
     moveTo(dx, dy): void {
       point = { x: start.x + dx, y: start.y + dy };
-      send('pointermove', 1);
+      send('move');
     },
     release(): void {
-      send('pointerup', 0);
+      send('up');
     },
   };
 }
