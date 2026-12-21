@@ -61,7 +61,7 @@ function forEachRule(rules: CSSRuleList, visit: (rule: CSSRule) => void): void {
  * `'not all'`. Safe to re-run: a rule it already flipped no longer carries the condition text it
  * detects by and is skipped (staying flipped), while rules regenerated since the last run — the
  * Tailwind JIT rewrites its output sheet on recompile — get flipped fresh. The harness runs it at
- * mount and again after each Tailwind compile wait.
+ * mount, again after each Tailwind compile wait, and whenever `onStylesChanged` reports.
  */
 export function applyForcedMediaToStyles(doc: Document, forcedReducedMotion: boolean): void {
   for (const sheet of Array.from(doc.styleSheets)) {
@@ -108,4 +108,16 @@ export function enableSimulatedHover(doc: Document): void {
       rule.selectorText = rule.selectorText.replaceAll(':hover', `:is(:hover, .${SIMULATED_HOVER_CLASS})`);
     });
   }
+}
+
+/**
+ * Calls `apply` after every change to the style elements in the head, until the returned function is
+ * called. A submission can add a class long after its mount, and the Tailwind JIT then writes its
+ * sheet again, without the rewrites above. Mutation observers run before the browser computes styles
+ * again, so nobody sees the sheet without them. The rewrites themselves are no DOM mutations.
+ */
+export function onStylesChanged(doc: Document, apply: () => void): () => void {
+  const observer = new MutationObserver(apply);
+  observer.observe(doc.head, { childList: true, characterData: true, subtree: true });
+  return () => observer.disconnect();
 }

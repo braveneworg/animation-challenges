@@ -1,6 +1,11 @@
 import { linkModuleGraph } from '@/runner/module-graph';
 import type { MountPayload, SandboxEnvironment } from '@/runner/protocol';
-import { applyForcedMediaToStyles, enableSimulatedHover, patchMatchMedia } from '@/sandbox/environment';
+import {
+  applyForcedMediaToStyles,
+  enableSimulatedHover,
+  onStylesChanged,
+  patchMatchMedia,
+} from '@/sandbox/environment';
 import { loadGrader } from '@/sandbox/grader-registry';
 import { librariesOf, loadLibraries } from '@/sandbox/libraries';
 import type { installLoopGuard } from '@/sandbox/loop-guard-runtime';
@@ -39,6 +44,7 @@ export function createMountedStage(deps: MountedStageDeps): MountedStage {
   let lastMount: MountPayload | null = null;
   let installedTime: InstalledTimeController | null = null;
   let restoreMatchMedia: (() => void) | null = null;
+  let stopWatchingStyles: (() => void) | null = null;
   let blobUrls: string[] = [];
   let reactRoot: MountedRoot | null = null;
   let moduleExports: Readonly<Record<string, unknown>> = {};
@@ -61,6 +67,8 @@ export function createMountedStage(deps: MountedStageDeps): MountedStage {
     loopGuard.reset();
     restoreMatchMedia?.();
     restoreMatchMedia = null;
+    stopWatchingStyles?.();
+    stopWatchingStyles = null;
     installedTime?.uninstall();
     installedTime = null;
   };
@@ -96,6 +104,8 @@ export function createMountedStage(deps: MountedStageDeps): MountedStage {
     const time = installTimeController(win, clock);
     installedTime = time;
     if (forcedReducedMotion !== null) restoreMatchMedia = patchMatchMedia(win, forcedReducedMotion);
+    stopWatchingStyles?.(); // two mounts can overlap while a library loads
+    stopWatchingStyles = onStylesChanged(doc, applyEnvironmentToStyles);
     if (payload.wantsTailwind) await loadTailwind(doc);
     injectStyles(payload);
     // Only the dom runtime mounts an html fragment; react owns the stage via createRoot (which
