@@ -58,3 +58,36 @@ export function cssTransitionOn(animations: readonly unknown[], properties: read
     ) ?? null
   );
 }
+
+/**
+ * The animations created from JavaScript with `element.animate()`: everything `getAnimations()`
+ * returns that is neither a CSS animation nor a CSS transition. Both of those are subclasses of
+ * `Animation`, so there is no positive test for "scripted".
+ */
+export function scriptedAnimations<Candidate>(animations: readonly Candidate[]): readonly Candidate[] {
+  return animations.filter(
+    (candidate) => !(candidate instanceof CSSAnimation) && !(candidate instanceof CSSTransition),
+  );
+}
+
+/** An element's untransformed place in the document, in pixels. */
+export interface LayoutBox {
+  top: number;
+  height: number;
+}
+
+/** Reads the untransformed box: `getBoundingClientRect` would include the very transform a grader is measuring. */
+export function layoutBox(el: HTMLElement): LayoutBox {
+  const topOf = (node: Element | null): number =>
+    node instanceof HTMLElement ? node.offsetTop + topOf(node.offsetParent) : 0;
+  return { top: topOf(el), height: el.offsetHeight };
+}
+
+/**
+ * The scroll offset at which `subject` is `progress` of the way through a `view()` timeline, over
+ * the default `cover` range: 0 as its leading edge enters at the bottom, 1 as its trailing edge
+ * leaves at the top.
+ */
+export function viewScrollOffset(subject: LayoutBox, viewportHeight: number, progress: number): number {
+  return subject.top - viewportHeight + progress * (viewportHeight + subject.height);
+}

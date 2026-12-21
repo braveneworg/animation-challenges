@@ -1,6 +1,13 @@
 import { expect, test } from 'vitest';
 
-import { cssTransitionOn, forEachStep, numericFunction, pxNumber } from '@/sandbox/grader-utils';
+import {
+  cssTransitionOn,
+  forEachStep,
+  numericFunction,
+  pxNumber,
+  scriptedAnimations,
+  viewScrollOffset,
+} from '@/sandbox/grader-utils';
 
 // `cssTransitionOn` narrows its input with `instanceof CSSTransition`, the same way every grader
 // narrows a known DOM type. This unit test runs under the Node project, which has no browser
@@ -15,6 +22,10 @@ class FakeCSSTransition {
   }
 }
 Object.defineProperty(globalThis, 'CSSTransition', { value: FakeCSSTransition, configurable: true, writable: true });
+class FakeCSSAnimation {
+  readonly animationName = 'pulse';
+}
+Object.defineProperty(globalThis, 'CSSAnimation', { value: FakeCSSAnimation, configurable: true, writable: true });
 
 test('forEachStep awaits the action once per index, in order', async () => {
   const seen: number[] = [];
@@ -95,4 +106,23 @@ test('cssTransitionOn returns null for an empty animations list', () => {
 test('cssTransitionOn ignores a look-alike object that is not a real CSSTransition instance', () => {
   const impostor = { transitionProperty: 'transform' };
   expect(cssTransitionOn([impostor], ['transform'])).toBeNull();
+});
+
+test('scriptedAnimations keeps only the animations that CSS did not create', () => {
+  const scripted = { playState: 'running' };
+  expect(scriptedAnimations([new FakeCSSTransition('opacity'), scripted, new FakeCSSAnimation()])).toEqual([scripted]);
+});
+
+test('scriptedAnimations returns an empty list when CSS created everything', () => {
+  expect(scriptedAnimations([new FakeCSSAnimation()])).toEqual([]);
+});
+
+test('viewScrollOffset is where the leading edge enters at progress 0 and the trailing edge leaves at 1', () => {
+  const subject = { top: 700, height: 200 };
+  expect(viewScrollOffset(subject, 600, 0)).toBe(100);
+  expect(viewScrollOffset(subject, 600, 1)).toBe(900);
+});
+
+test('viewScrollOffset centres the subject at progress 0.5', () => {
+  expect(viewScrollOffset({ top: 700, height: 200 }, 600, 0.5)).toBe(500);
 });

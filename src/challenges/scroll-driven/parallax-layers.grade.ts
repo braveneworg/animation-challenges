@@ -1,0 +1,64 @@
+import type { GradeContext } from '@/sandbox/grade-context';
+
+const POSITION_EPSILON_PX = 2;
+const FRAME_METADATA = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+const LAYERS = [
+  { selector: '.layer-back', name: 'far hills', risePx: 20 },
+  { selector: '.layer-front', name: 'near hills', risePx: 60 },
+] as const;
+
+/**
+ * Grades the measurable half of `scroll-driven/parallax-layers`; the rubric covers how it feels.
+ * Never uses `seek` or `settle`, because a scroll timeline is driven by scrolling.
+ */
+export async function grade(ctx: GradeContext): Promise<void> {
+  const layers = LAYERS.map(({ selector, name, risePx }) => {
+    const el = ctx.query(selector);
+    if (el === null) {
+      throw new Error(`the grader needs the \`${selector}\` element from the starter markup — keep the class name`);
+    }
+    return { el, name, risePx };
+  });
+  const root = ctx.root.ownerDocument.documentElement;
+  const maxScroll = root.scrollHeight - root.clientHeight;
+
+  await ctx.scrollTo(0);
+  const restingTops = layers.map(({ el }) => ctx.computed(el, 'top'));
+
+  for (const { el, name } of layers) {
+    const timeline = ctx.computed(el, 'animation-timeline');
+    ctx.expect(timeline.startsWith('scroll('), {
+      message: `The ${name} run on a \`scroll()\` timeline`,
+      hint: 'Add `animation-timeline: scroll(root);` after the `animation` shorthand, which would reset it.',
+      actual: timeline,
+      expected: 'scroll(root)',
+    });
+
+    const animated = new Set(
+      ctx
+        .animations(el)
+        .flatMap((animation) => ctx.keyframesOf(animation).flatMap((frame) => Object.keys(frame)))
+        .filter((key) => !FRAME_METADATA.has(key)),
+    );
+    ctx.expect(animated.size === 1 && animated.has('transform'), {
+      message: `The keyframes of the ${name} animate \`transform\` and nothing else`,
+      hint: 'Move the layers with `transform: translateY(…)`. Animating `top` brings the layout work back.',
+      actual: [...animated].join(', ') || 'no keyframes',
+      expected: 'transform',
+    });
+  }
+
+  await ctx.scrollTo(maxScroll / 2);
+  layers.forEach(({ el, name, risePx }, index) => {
+    ctx.expectClose(ctx.matrix(el).f, -risePx, POSITION_EPSILON_PX, {
+      message: `Half-way down the page the ${name} have risen ${risePx}px`,
+      hint: `Rise ${risePx * 2}px over the full page, with \`linear\` timing. If this is 0, use \`scroll(root)\`: the hero is a scroll container too.`,
+    });
+    ctx.expect(ctx.computed(el, 'top') === restingTops[index], {
+      message: `The \`top\` of the ${name} does not change while scrolling`,
+      hint: 'Remove the scroll listener from index.ts.',
+      actual: ctx.computed(el, 'top'),
+      expected: restingTops[index],
+    });
+  });
+}
