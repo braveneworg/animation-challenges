@@ -24,6 +24,12 @@ export async function grade(ctx: GradeContext): Promise<void> {
     'Set it from the zone: `.zone:hover .boost { will-change: transform; }`.',
   );
 
+  const top = async (): Promise<number> => {
+    await ctx.time.settle();
+    return card.getBoundingClientRect().top;
+  };
+  const topInZone = await top();
+
   await ctx.hover(card);
   const lift = cssTransitionOn(ctx.animations(card), ['transform', 'translate']);
   const duration = lift === null ? undefined : ctx.timingOf(lift).duration;
@@ -33,16 +39,21 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: duration ?? 'no transition on the card',
     expected: 300,
   });
-  const hoveredTop = async (): Promise<number> => {
-    await ctx.time.settle();
-    return card.getBoundingClientRect().top;
-  };
-  const liftedTop = await hoveredTop();
+  const liftedTop = await top();
+  ctx.expectClose(topInZone - liftedTop, 8, POSITION_EPSILON_PX, {
+    message: 'Only hovering the card lifts it, by 8px. Entering the zone does not',
+    hint: 'Keep the lift in `.boost:hover`. The zone’s hover sets nothing but `will-change`.',
+  });
+  expectHint(
+    'transform',
+    'While the card is lifted, the hint is still there',
+    'The zone is still hovered at this point, so `.zone:hover .boost` covers it.',
+  );
 
   await ctx.unhover(card);
   await ctx.unhover(zone);
-  ctx.expectClose((await hoveredTop()) - liftedTop, 8, POSITION_EPSILON_PX, {
-    message: 'The card lifts 8px and comes back down',
+  ctx.expectClose((await top()) - liftedTop, 8, POSITION_EPSILON_PX, {
+    message: 'The card comes back down when the pointer leaves',
     hint: 'Keep `transform: translateY(-8px)` in the `.boost:hover` rule.',
   });
   expectHint(

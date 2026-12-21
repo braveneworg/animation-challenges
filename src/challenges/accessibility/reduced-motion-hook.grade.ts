@@ -8,6 +8,8 @@ const POSITION_EPSILON_PX = 0.5;
 const OPACITY_EPSILON = 0.05;
 
 interface Entrance {
+  /** How far from its place the card gets, in any direction. */
+  furthest: number;
   offsets: readonly number[];
   startOpacity: number;
   endOpacity: number;
@@ -24,12 +26,15 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const startOpacity = opacity();
     // The first entry is taken before any frame: it is the `initial` state.
     const offsets = [ctx.matrix(card).e];
+    let furthest = Math.hypot(ctx.matrix(card).e, ctx.matrix(card).f);
     await forEachStep(SAMPLE_FRAMES, async () => {
       await ctx.time.stepFrames(1);
-      offsets.push(ctx.matrix(card).e);
+      const { e, f } = ctx.matrix(card);
+      offsets.push(e);
+      furthest = Math.max(furthest, Math.hypot(e, f));
     });
     await ctx.time.settle();
-    return { offsets, startOpacity, endOpacity: opacity() };
+    return { furthest, offsets, startOpacity, endOpacity: opacity() };
   };
 
   await ctx.setReducedMotion(false);
@@ -49,11 +54,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   await ctx.setReducedMotion(true);
   const calm = await watchEntrance();
-  const furthest = Math.max(...calm.offsets.map(Math.abs));
-  ctx.expect(furthest <= POSITION_EPSILON_PX, {
-    message: 'With reduced motion, the card never moves sideways',
+  ctx.expect(calm.furthest <= POSITION_EPSILON_PX, {
+    message: 'With reduced motion, the card never moves',
     hint: 'The hook has to be right on the first render. A value set later, in an effect, is too late for `initial`.',
-    actual: `up to ${furthest.toFixed(1)}px from its place`,
+    actual: `up to ${calm.furthest.toFixed(1)}px from its place`,
     expected: '0px in every frame',
   });
   ctx.expectClose(calm.startOpacity, 0, OPACITY_EPSILON, {

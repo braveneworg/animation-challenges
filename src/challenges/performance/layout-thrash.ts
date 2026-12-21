@@ -29,10 +29,10 @@ export const challenge: Challenge = {
     '',
     'Keep the sweep. Each bar still goes from nothing to its full 240px over 600ms, 60ms after the one',
     "before. But move it with `transform: scaleX()`, set the bar's length in CSS, and stop reading layout",
-    'inside the loop.',
+    'inside the loop. Keep the frame loop itself for this one.',
   ].join('\n'),
   goals: [
-    'Each bar still sweeps from zero length to its full 240px over 600ms, 60ms after the one before it.',
+    'Each bar still sweeps from zero length to its full 240px over 600ms, 60ms after the one before it, at an even speed.',
     'The sweep uses `transform: scaleX()`: the computed `width` never changes while it runs.',
     'While the bars sweep, layout is read at most once per bar in total, never once per frame.',
   ],

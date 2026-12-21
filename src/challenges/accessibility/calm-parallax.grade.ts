@@ -25,18 +25,27 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const root = ctx.root.ownerDocument.documentElement;
     return ctx.scrollTo((root.scrollHeight - root.clientHeight) / 2);
   };
-  /** Where the layer is drawn inside its hero. The page itself scrolls, so the viewport is no reference. */
-  const drawnTop = (selector: string): number =>
-    layerOf(selector).getBoundingClientRect().top - layerOf('.hero').getBoundingClientRect().top;
+  /**
+   * Where the layer is drawn inside its hero, and how large. The page itself scrolls, so the
+   * viewport is no reference.
+   */
+  const drawnBox = (selector: string): readonly number[] => {
+    const box = layerOf(selector).getBoundingClientRect();
+    const hero = layerOf('.hero').getBoundingClientRect();
+    return [box.left - hero.left, box.top - hero.top, box.width, box.height];
+  };
 
   await ctx.setReducedMotion(false);
+  await ctx.scrollTo(0);
+  const topsBefore = LAYERS.map(({ selector }) => ctx.matrix(layerOf(selector)).f);
   await scrollHalfway();
-  for (const { selector, name, risePx } of LAYERS) {
-    ctx.expectClose(ctx.matrix(layerOf(selector)).f, -risePx, POSITION_EPSILON_PX, {
-      message: `With no preference set, the ${name} have risen ${risePx}px half-way down the page`,
+  LAYERS.forEach(({ selector, name, risePx }, index) => {
+    const risen = (topsBefore[index] ?? Number.NaN) - ctx.matrix(layerOf(selector)).f;
+    ctx.expectClose(risen, risePx, POSITION_EPSILON_PX, {
+      message: `With no preference set, the ${name} rise ${risePx}px on the way to the middle of the page`,
       hint: 'Leave the default rules alone. Put the calm version inside the media query.',
     });
-  }
+  });
 
   await ctx.setReducedMotion(true);
   await ctx.scrollTo(0);
@@ -50,14 +59,15 @@ export async function grade(ctx: GradeContext): Promise<void> {
   // A scroll-driven animation cannot be moved to a time, so there is nothing more to measure.
   if (!hasLeftScrollTimeline) return;
   await ctx.time.seek(0);
+  const boxesAtStart = LAYERS.map(({ selector }) => drawnBox(selector));
   for (const { selector, name } of LAYERS) {
     const layer = layerOf(selector);
     const fade = ctx
       .animations(layer)
       .find((animation) => ctx.keyframesOf(animation).some((frame) => 'opacity' in frame));
     const timing = fade === undefined ? undefined : ctx.timingOf(fade);
-    ctx.expect(timing?.duration === 400 && timing.iterations === 1, {
-      message: `With reduced motion, the ${name} get one 400ms fade`,
+    ctx.expect(ctx.animations(layer).length === 1 && timing?.duration === 400 && timing.iterations === 1, {
+      message: `With reduced motion, the ${name} get one 400ms fade and no other animation`,
       hint: 'Inside `@media (prefers-reduced-motion: reduce)`, give both layers `animation: fade-in 400ms ease-out both;`.',
       actual:
         timing === undefined ? 'no opacity animation' : `${String(timing.duration)}ms, ${timing.iterations} time(s)`,
@@ -69,13 +79,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
   }
 
+  await ctx.time.seek(200);
+  const boxesMidway = LAYERS.map(({ selector }) => drawnBox(selector));
   await ctx.time.settle();
-  const restingTops = LAYERS.map(({ selector }) => drawnTop(selector));
   await scrollHalfway();
   LAYERS.forEach(({ selector, name }, index) => {
-    ctx.expectClose(drawnTop(selector), restingTops[index] ?? Number.NaN, STILL_EPSILON_PX, {
-      message: `With reduced motion, scrolling does not move the ${name}`,
-      hint: 'Use the `animation` shorthand in the media query. It resets `animation-timeline`, which takes the layer off the scroll timeline.',
+    const start = boxesAtStart[index] ?? [];
+    const isStill = [boxesMidway[index] ?? [], drawnBox(selector)].every((box) =>
+      box.every((value, side) => Math.abs(value - (start[side] ?? Number.NaN)) <= STILL_EPSILON_PX),
+    );
+    ctx.expect(isStill, {
+      message: `With reduced motion, the ${name} stay where they are, while they fade in and while you scroll`,
+      hint: 'Change only `opacity` in the fade. The `animation` shorthand also takes the layer off the scroll timeline.',
     });
     ctx.expectClose(pxNumber(ctx.computed(layerOf(selector), 'opacity')), 1, OPACITY_EPSILON, {
       message: `With reduced motion, the ${name} end fully opaque`,

@@ -31,28 +31,25 @@ export async function grade(ctx: GradeContext): Promise<void> {
       await ctx.time.stepFrames(1);
       samples.push({
         lengths: layout.untracked(() => bars.map((bar) => bar.getBoundingClientRect().width)),
-        widths: bars.map((bar) => ctx.computed(bar, 'width')),
+        widths: layout.untracked(() => bars.map((bar) => ctx.computed(bar, 'width'))),
       });
     });
   } finally {
     layout.restore();
   }
 
-  const lengthAt = (index: number, ms: number): number =>
-    samples[Math.round(ms / ctx.time.frameMs) - 1]?.lengths[index] ?? Number.NaN;
-
-  ctx.expectClose(lengthAt(0, 300), expectedLength(0, 300), LENGTH_EPSILON_PX, {
-    message: 'At 300ms the first bar is half-way through its sweep',
-    hint: 'Keep the progress calculation: clamp `elapsed / 600` between 0 and 1.',
-  });
-  ctx.expectClose(lengthAt(5, 300), 0, LENGTH_EPSILON_PX, {
-    message: 'At 300ms the last bar is only about to start',
-    hint: 'Each bar starts `index * 60` milliseconds after the first.',
-  });
-  ctx.expectClose(lengthAt(5, 600), expectedLength(5, 600), LENGTH_EPSILON_PX, {
-    message: 'At 600ms the last bar is half-way through its own sweep',
-    hint: 'Each bar starts `index * 60` milliseconds after the first, and takes 600ms.',
-  });
+  for (const frames of [18, 30, 42]) {
+    const ms = frames * ctx.time.frameMs;
+    const lengths = samples[frames - 1]?.lengths ?? [];
+    const expected = bars.map((_, index) => expectedLength(index, ms));
+    const isOnTime = lengths.every((length, i) => Math.abs(length - (expected[i] ?? 0)) <= LENGTH_EPSILON_PX);
+    ctx.expect(isOnTime, {
+      message: `After ${ms.toFixed(0)}ms, every bar is as far along as it should be`,
+      hint: 'Keep the timing from the starter: bar `index` starts at `index * 60`ms, and `elapsed / 600` is its progress, clamped to 0 and 1.',
+      actual: lengths.map((length) => length.toFixed(0)).join(', '),
+      expected: expected.map((length) => length.toFixed(0)).join(', '),
+    });
+  }
   const finalLengths = samples.at(-1)?.lengths ?? [];
   ctx.expect(
     finalLengths.every((length) => Math.abs(length - FULL_LENGTH) <= LENGTH_EPSILON_PX),

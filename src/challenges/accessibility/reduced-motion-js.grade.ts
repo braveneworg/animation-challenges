@@ -1,3 +1,4 @@
+import { countFrameRequests } from '@/sandbox/frame-requests';
 import type { GradeContext } from '@/sandbox/grade-context';
 import { forEachStep, pxNumber, scriptedAnimations } from '@/sandbox/grader-utils';
 
@@ -21,10 +22,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
   };
   /** The furthest the ball gets from its place, in either direction. */
   const watchBall = async (ball: Element): Promise<{ up: number; down: number }> => {
+    // Read from the box, so that any way of moving it counts.
+    const topOf = (): number => ball.getBoundingClientRect().top;
+    const restingTop = topOf();
     const offsets: number[] = [];
     await forEachStep(SAMPLE_FRAMES, async () => {
       await ctx.time.stepFrames(1);
-      offsets.push(ctx.matrix(ball).f);
+      offsets.push(topOf() - restingTop);
     });
     return { up: -Math.min(...offsets), down: Math.max(...offsets) };
   };
@@ -49,12 +53,20 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   await ctx.setReducedMotion(true);
   const calm = elements();
+  const frameRequests = countFrameRequests(window);
   const drift = await watchBall(calm.ball);
+  frameRequests.stop();
   ctx.expect(drift.up <= STILL_EPSILON_PX && drift.down <= STILL_EPSILON_PX, {
     message: 'With reduced motion, the ball does not move',
     hint: 'Do not start the frame loop when `matchMedia("(prefers-reduced-motion: reduce)").matches` is true.',
     actual: `moved ${Math.max(drift.up, drift.down).toFixed(1)}px`,
     expected: '0px',
+  });
+  ctx.expect(frameRequests.count() === 0, {
+    message: 'With reduced motion, no frame loop is running',
+    hint: 'Do not start the loop at all. One that runs and changes nothing still costs battery.',
+    actual: `${frameRequests.count()} frame request(s) in ${SAMPLE_FRAMES} frames`,
+    expected: 0,
   });
   ctx.expect(ctx.animations(calm.halo).length === 0, {
     message: 'With reduced motion, the halo has no animation',
@@ -63,7 +75,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 0,
   });
   for (const [name, el] of Object.entries(calm)) {
-    ctx.expect(el.getClientRects().length > 0 && pxNumber(ctx.computed(el, 'opacity')) > MIN_VISIBLE_OPACITY, {
+    const isVisible = el.getClientRects().length > 0 && ctx.computed(el, 'visibility') === 'visible';
+    ctx.expect(isVisible && pxNumber(ctx.computed(el, 'opacity')) > MIN_VISIBLE_OPACITY, {
       message: `With reduced motion, the ${name} is still visible`,
       hint: 'Stop the motion, not the picture. The resting look is already in the CSS.',
     });

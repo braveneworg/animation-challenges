@@ -1,7 +1,19 @@
 /** Members that make the browser bring layout up to date before it can answer. */
 const LAYOUT_GETTERS: readonly (readonly [object, readonly string[]])[] = [
-  [HTMLElement.prototype, ['offsetWidth', 'offsetHeight', 'offsetLeft', 'offsetTop']],
-  [Element.prototype, ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight']],
+  [HTMLElement.prototype, ['offsetWidth', 'offsetHeight', 'offsetLeft', 'offsetTop', 'offsetParent', 'innerText']],
+  [
+    Element.prototype,
+    [
+      'clientWidth',
+      'clientHeight',
+      'clientLeft',
+      'clientTop',
+      'scrollWidth',
+      'scrollHeight',
+      'scrollLeft',
+      'scrollTop',
+    ],
+  ],
 ];
 const LAYOUT_METHODS = ['getBoundingClientRect', 'getClientRects'] as const;
 
@@ -18,7 +30,8 @@ export interface LayoutReadTracker {
  * Counts how often layout is read, by wrapping the DOM members that force it. For graders that have
  * to prove an animation does NOT measure the page in every frame.
  *
- * `getComputedStyle` is not covered: whether it forces layout depends on the property being read.
+ * Every `getComputedStyle` call counts, whatever is read from it. Some properties force layout and
+ * the rest force styles to be worked out, and a frame loop can do without either.
  */
 export function trackLayoutReads(): LayoutReadTracker {
   let reads = 0;
@@ -43,6 +56,7 @@ export function trackLayoutReads(): LayoutReadTracker {
 
   for (const [owner, names] of LAYOUT_GETTERS) for (const name of names) wrap(owner, name, 'get');
   for (const name of LAYOUT_METHODS) wrap(Element.prototype, name, 'value');
+  wrap(window, 'getComputedStyle', 'value');
 
   return {
     count: () => reads,

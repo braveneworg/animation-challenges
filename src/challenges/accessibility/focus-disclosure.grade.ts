@@ -63,13 +63,22 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 250,
   });
 
-  (doc.activeElement ?? menu).dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }),
-  );
-  await ctx.time.stepFrames(1);
-  await ctx.time.settle();
-  expectState('After Escape', false);
-  expectFocus('After Escape', button, CLOSE_HINT);
+  const pressEscape = async (): Promise<void> => {
+    const init = { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true };
+    for (const type of ['keydown', 'keyup']) {
+      (doc.activeElement ?? menu).dispatchEvent(new KeyboardEvent(type, init));
+    }
+    await ctx.time.stepFrames(1);
+    await ctx.time.settle();
+  };
+  await pressEscape();
+  expectState('After Escape on the first link', false);
+  expectFocus('After Escape on the first link', button, CLOSE_HINT);
+
+  await ctx.click(button);
+  await ctx.focus(button);
+  await pressEscape();
+  expectState('After Escape with focus back on the button', false);
 
   await ctx.click(button);
   await ctx.click(button);

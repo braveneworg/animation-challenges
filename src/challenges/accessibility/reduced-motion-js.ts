@@ -48,7 +48,7 @@ export const challenge: Challenge = {
   tags: ['accessibility', 'reduced-motion', 'raf', 'waapi'],
   brief: [
     'The ball bobs in a `requestAnimationFrame` loop, and the halo behind it pulses with `element.animate()`.',
-    'A media query in the stylesheet can stop neither of them, so people who prefer reduced motion get both.',
+    'Neither of them looks at the stylesheet’s media queries, so people who prefer reduced motion get both.',
     '',
     "Ask the question in JavaScript, with `matchMedia('(prefers-reduced-motion: reduce)')`, and let the one",
     'answer decide for both. With reduced motion the loop should never start and the pulse should never be',
@@ -56,7 +56,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'With no preference set, the ball bobs up and down and the halo runs its endless pulse.',
-    'With reduced motion, the ball does not move.',
+    'With reduced motion, the ball does not move, and no frame loop is running.',
     'With reduced motion, the halo has no animation.',
     'With reduced motion, both are still visible.',
   ],
@@ -130,7 +130,10 @@ export const challenge: Challenge = {
     '',
     '`animation: none` and `transition: none` only affect animations that CSS created. A frame loop is just code',
     'that writes styles, and `element.animate()` makes its own animation object. Neither looks at the media',
-    'query. This is the usual reason a site that "supports reduced motion" still moves.',
+    'query. This is a common reason why a site that "supports reduced motion" still moves.',
+    '',
+    'A `transform: none !important` would hide the movement, because it outranks both. But the loop and the',
+    'animation would go on running behind it.',
     '',
     '### The pitfall',
     '',
@@ -145,7 +148,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   gradeMode: 'auto',
   hints: [
-    'The stylesheet cannot stop these animations. The decision has to be made where they are started.',
+    'The stylesheet can only cover these animations up. The decision has to be made where they are started.',
     '`window.matchMedia("(prefers-reduced-motion: reduce)").matches` is `true` when less motion is wanted.',
     'Wrap both starting lines in one condition: `if (!isCalm) { requestAnimationFrame(bob); pulse(); }`.',
   ],
