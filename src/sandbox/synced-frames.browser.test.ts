@@ -157,3 +157,24 @@ test('an animation reversed before the first frame runs back from its end', asyn
   await frames.play(6);
   expect(opacityOf(el)).toBeCloseTo(1 - (6 * FRAME_MS) / 1000, 4);
 });
+
+test('an animation that is given a start time from the stepped clock is not finished at once', async () => {
+  const frames = start();
+  const el = box();
+  await wait(Math.max(0, 200 - Number(document.timeline.currentTime)));
+  const finishedAt: number[] = [];
+  requestAnimationFrame(() => {
+    // motion does this. The stepped clock starts at 0, but the timeline of the document does not.
+    const animation = el.animate({ opacity: [0, 1] }, { duration: 100, fill: 'both' });
+    animation.startTime = performance.now();
+    animation.addEventListener('finish', () => finishedAt.push(performance.now()));
+  });
+  const seen: number[] = [];
+  await frames.play(12, async () => {
+    if (seen.length < 2) await wait(40);
+    seen.push(opacityOf(el));
+  });
+  expect(seen[0]).toBe(0);
+  expect(seen[3]).toBeCloseTo(0.5, 4);
+  expect(finishedAt.map((time) => Math.round(time / FRAME_MS))).toEqual([7]);
+});
