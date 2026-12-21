@@ -1,0 +1,17 @@
+#!/bin/sh
+# Keeps commits off main, scans staged changes for secrets, then checks the staged files.
+# Husky runs hooks as `sh -e`: any command that fails outside a condition aborts the commit.
+
+# `git branch --show-current` works before the first commit exists; `git rev-parse` does not.
+if [ "$(git branch --show-current)" = "main" ]; then
+  echo "Commits to main are not allowed. Switch to a feature branch." >&2
+  exit 1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner
+else
+  echo "Warning: gitleaks is not installed, so secrets were not scanned for (brew install gitleaks)." >&2
+fi
+
+pnpm exec lint-staged
