@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useProgressRepository } from '@/app/repository-provider';
 import type { Challenge, ChallengeFiles, RubricItem, RuntimeKind } from '@/challenges/types';
@@ -28,6 +28,8 @@ export interface SubmitApi {
   awaitingRubric: boolean;
   announcement: string;
   submit: () => void;
+  /** Forgets the last submission. One that is still being graded is not recorded. */
+  discard: () => void;
   confirmRubric: () => void;
   recordRubricFail: (unchecked: readonly RubricItem[]) => void;
 }
@@ -45,6 +47,7 @@ export function useSubmit({ challenge, getFiles, prepare }: UseSubmitOptions): S
   const [diagnostics, setDiagnostics] = useState<readonly TranspileDiagnostic[]>(EMPTY_DIAGNOSTICS);
   const [awaitingRubric, setAwaitingRubric] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const currentRunRef = useRef(0);
 
   const deps: SubmitDeps = useMemo(
     () => ({
@@ -61,11 +64,21 @@ export function useSubmit({ challenge, getFiles, prepare }: UseSubmitOptions): S
 
   const submit = useCallback((): void => {
     if (running) return;
+    currentRunRef.current += 1;
+    const run = currentRunRef.current;
+    const isCurrent = (): boolean => currentRunRef.current === run;
+    const runDeps: SubmitDeps = {
+      ...deps,
+      recordOutcome: async (outcome) => {
+        if (isCurrent()) await deps.recordOutcome(outcome);
+      },
+    };
     setRunning(true);
     setDiagnostics(EMPTY_DIAGNOSTICS);
     setAnnouncement('Grading your submission…');
-    void performSubmit(deps, { challenge, files: getFiles(), settingsTimeoutMs: graderTimeoutMs })
+    void performSubmit(runDeps, { challenge, files: getFiles(), settingsTimeoutMs: graderTimeoutMs })
       .then((result) => {
+        if (!isCurrent()) return undefined;
         // promise/always-return: every path through this callback returns explicitly (undefined
         // either way) rather than mixing an early bare `return;` with an implicit fall-through —
         // a behavior-neutral restructure of the brief's literal early-return guard (same pattern
@@ -92,10 +105,21 @@ export function useSubmit({ challenge, getFiles, prepare }: UseSubmitOptions): S
       })
       .catch((error: unknown) => {
         console.error('submit failed', error);
-        setAnnouncement('Submit failed unexpectedly. Try again.');
+        if (isCurrent()) setAnnouncement('Submit failed unexpectedly. Try again.');
       })
-      .finally(() => setRunning(false));
+      .finally(() => {
+        if (isCurrent()) setRunning(false);
+      });
   }, [challenge, deps, getFiles, graderTimeoutMs, running, setLastRunResult]);
+
+  const discard = useCallback((): void => {
+    currentRunRef.current += 1;
+    setRunning(false);
+    setReport(null);
+    setDiagnostics(EMPTY_DIAGNOSTICS);
+    setAwaitingRubric(false);
+    setAnnouncement('');
+  }, []);
 
   const confirmRubric = useCallback((): void => {
     const durationMs = report?.durationMs ?? 0;
@@ -134,5 +158,15 @@ export function useSubmit({ challenge, getFiles, prepare }: UseSubmitOptions): S
     [challenge.id, deps, report, setLastRunResult],
   );
 
-  return { running, report, diagnostics, awaitingRubric, announcement, submit, confirmRubric, recordRubricFail };
+  return {
+    running,
+    report,
+    diagnostics,
+    awaitingRubric,
+    announcement,
+    submit,
+    discard,
+    confirmRubric,
+    recordRubricFail,
+  };
 }

@@ -31,7 +31,7 @@ export function SpoilerSection({ challenge }: { challenge: Challenge }): React.J
     setIsExpanded(true);
     setSpoilerShown(challenge.id, true);
     // Every time: resetting all progress deletes the record, but not `isRevealed`. Only the first
-    // view is stamped.
+    // view is written.
     void recordSolutionViewed(repo, challenge.id)
       .then(() => invalidateChallengeData(queryClient, challenge.id))
       .catch((error: unknown) => console.error('failed to record solution view', error));

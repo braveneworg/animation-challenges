@@ -67,3 +67,13 @@ describe('the other operations', () => {
     expect((await repo.listAttempts(CHALLENGE_ID)).length).toBe(1);
   });
 });
+
+describe('recordSolutionViewed on a challenge that was seen before', () => {
+  it('writes nothing, so that an older record cannot replace a newer one on the server', async () => {
+    const repo = makeRepo();
+    const first = await recordSolutionViewed(repo, CHALLENGE_ID, OPTS);
+    const again = await recordSolutionViewed(repo, CHALLENGE_ID, { now: () => '2026-08-02T10:00:00.000Z' });
+    expect(again).toEqual(first);
+    expect(await repo.listProgress()).toEqual([first]);
+  });
+});

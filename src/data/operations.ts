@@ -73,7 +73,10 @@ export async function recordSolutionViewed(
   options?: OperationOptions,
 ): Promise<ProgressRecord> {
   const nowIso = resolveNow(options)();
-  return repo.upsertProgress(applySolutionViewed(await currentRecord(repo, challengeId, nowIso), nowIso));
+  const record = await currentRecord(repo, challengeId, nowIso);
+  // Another write would only make this record look newer than the one of another browser.
+  if (record.viewedSolutionAt !== undefined) return record;
+  return repo.upsertProgress(applySolutionViewed(record, nowIso));
 }
 
 export async function recordClear(
