@@ -8,11 +8,12 @@ only what is Claude-specific.
 ## Where the project documents live
 
 - Design spec: `docs/superpowers/specs/2026-08-09-animation-challenges-design.md`.
-- Implementation plans: `docs/superpowers/plans/` — numbered execution waves. Each
-  plan ends with a **"Contract for later plans"** section; later work builds against
+- Implementation plans: `docs/superpowers/plans/` — numbered execution waves. From
+  Plan 02 on, each has a **"Contract for later plans"** section; later work builds against
   that section, not against memory of the plan body.
 - `docs/superpowers/` is Prettier-ignored: approved specs and plans are byte-stable
-  artifacts. Never reformat or casually edit them.
+  artifacts. Never reformat or casually edit them. The two sections named below are the
+  exception.
 
 ## Plan-then-execute workflow
 

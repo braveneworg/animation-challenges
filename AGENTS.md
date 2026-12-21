@@ -13,7 +13,8 @@ covers install and day-to-day usage; this file covers the rules that gate a merg
   git runs no hooks there, and says nothing about it.
 - The git hooks do the checking. Never bypass them.
   - `pre-commit` refuses commits to `main`, scans for secrets if `gitleaks` is installed,
-    formats and lints the staged files, and runs the type check. It runs no tests.
+    formats and lints the staged files, and runs the type check if a TypeScript file is
+    among them. It runs no tests.
   - `commit-msg` checks the message with commitlint.
   - `pre-push` refuses pushes to `main` and runs `pnpm verify`: types, type-aware lint, the
     banned comments, the Prettier check, all Vitest projects (including the catalog gate),
@@ -29,11 +30,13 @@ covers install and day-to-day usage; this file covers the rules that gate a merg
 ## Toolchain absolutes (mechanically enforced — when a rule fires, change the code)
 
 - **No `any`.** `typescript/no-explicit-any` is an error.
-- **No lint-disable comments in any spelling** — `oxlint-disable`, `eslint-disable` —
-  and no `.oxlintrc.json` `overrides` that switch a rule off. Enforced by
-  `pnpm lint:no-disable` (`scripts/check-no-disable.mjs`), which scans every extension
+- **No lint-disable comments in any spelling** — `oxlint-disable`, `eslint-disable`.
+  Enforced by `pnpm lint:no-disable` (`scripts/check-no-disable.mjs`), which scans every extension
   oxlint lints (`.ts .tsx .css .js .mjs .cjs .mts .cts .jsx .html`). `.md` is
   deliberately excluded, which is why this file can quote the markers.
+- **No new `.oxlintrc.json` `overrides` that switch a rule off.** No script checks this, so
+  look for it in review. There are two, for `src/runner/loop-guard.test.ts` and for
+  `PaneSplitter.tsx`, each for a single rule.
 - **No `@ts-expect-error`, `@ts-ignore` or `@ts-nocheck`.** They suppress the type system
   exactly as a disable comment suppresses the linter, and the same gate
   (`pnpm lint:no-disable`) bans them; the `.md` exemption above covers quoting them in
@@ -61,8 +64,10 @@ covers install and day-to-day usage; this file covers the rules that gate a merg
   is Prettier-ignored on purpose — approved specs and plans stay byte-stable; never
   reformat them.
 
+## Size
+
 - **Modules stay under 250 lines,** aiming for 200. The count includes tests. Documents may
-  have 500.
+  have 500. No script checks this, so look at it before you commit.
 
 ## Dependencies
 
@@ -95,10 +100,14 @@ The file name routes the test — there is no other switch:
   `afterEach(cleanup)` for React Testing Library — browser tests must NOT add their
   own. The `unit` and `catalog` projects do not load it.
 - Never write the number of challenges into a test, or "only challenge X exists". Take it
-  from `challengeRegistry.challenges.length`. The one place that fixes the numbers is
-  `src/challenges/catalog-integrity.test.ts`: every category and every series has exactly
-  its planned size, 123 challenges in all. To add one, raise `plannedCount` in
-  `src/challenges/categories.ts` in the same commit.
+  from `challengeRegistry.challenges.length`.
+- `src/challenges/catalog-integrity.test.ts` requires every category and every series to have
+  exactly its planned size, 123 challenges in all. To add one, change these in the same commit:
+  - `plannedCount` in `src/challenges/categories.ts`, and `plannedMembers` in `series.ts` if it
+    joins a series
+  - the planned total in `taxonomy.test.ts` and `integrity.test.ts` (both in
+    `src/challenges/`), and in `src/features/progress/dashboard-selectors.test.ts`
+  - the totals in `README.md`
 
 ## Challenge authoring
 
@@ -123,7 +132,7 @@ load-bearing rules:
   belong in `rubric`, never as unassertable auto goals.
 - The catalog gate is the merge bar: starter and solution both transpile; the
   solution passes its grader with zero failing assertions, no throw, no timeout; the
-  starter fails with a hinted failure. Content merges only when `pnpm test:catalog`
+  starter fails. A `rubric` challenge has no grader, so only the first part applies. Content merges only when `pnpm test:catalog`
   is green.
 - Starters must genuinely fail — and the best starters partially work, so the failing
   assertions teach exactly the missing concept.
@@ -132,7 +141,7 @@ load-bearing rules:
 - Never string-compare a computed `transform` — use `ctx.matrix(el)` and component
   epsilons. Never depend on `setTimeout`/`setInterval` for graded animation — the
   virtual clock does not patch timers.
-- `ctx.time.stepFrames` moves only `requestAnimationFrame` and `performance.now()`. CSS
+- `ctx.time.stepFrames` moves only `requestAnimationFrame`, `performance.now()` and `Date.now()`. CSS
   animations, transitions and `element.animate()` go on in real time. For code that uses
   both, as motion does, step them together with `syncedFrames` from
   `src/sandbox/synced-frames.ts`.

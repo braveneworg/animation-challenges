@@ -21,6 +21,8 @@ including inside the sandbox.
 ## Install
 
 ```bash
+git clone https://github.com/braveneworg/animation-challenges.git
+cd animation-challenges
 corepack enable
 pnpm install
 pnpm exec playwright install chromium
@@ -46,12 +48,14 @@ ports are fixed, because the sibling challenge apps use the usual ones. If a por
 taken, the command fails instead of moving, since saved progress belongs to the address.
 If one of the two stops, the other stops as well.
 
-- Attempts, notes and settings are always saved in the browser, in `localStorage`. The
-  JSON Server is a copy of them, in `server/db.json`.
+- Everything is saved in the browser first, in `localStorage`. Progress, attempts, notes and
+  the profile are also copied to the JSON Server, into `server/db.json`. Settings and code
+  drafts stay in the browser.
 - To run the app alone, use `pnpm exec vite`. It stays fully usable without the server.
 - Settings → **API base URL** says where the copy goes. Clear the field to turn it off.
-- The copy is updated when the app starts, when the browser comes back online, and when the
-  tab is hidden or closed.
+- Every change is sent to the server at once. When the app starts, and when the browser comes
+  back online, the two are compared in both directions: what the server missed is sent, and
+  what only the server has is added to the browser.
 
 > **Note:** JSON Server listens on every network interface, and version 1.0.0-beta.15
 > ignores its `--host` option. While `pnpm dev` or `pnpm server` runs, others on your
@@ -60,7 +64,7 @@ If one of the two stops, the other stops as well.
 Seeding the mirror database:
 
 ```bash
-pnpm seed        # regenerate server/db.json: deterministic profile, empty progress
+pnpm seed        # overwrite server/db.json: deterministic profile, empty progress
 pnpm seed --demo # additionally: four failed sample attempts and one 'attempted'
                  # record for css-transitions/hover-lift — never a pre-solved challenge
 ```
@@ -75,7 +79,8 @@ pnpm preview # serve the production build locally
 **The built app must be served over http(s) — never opened from `file://`.** The
 sandbox links your code into blob-URL modules; under `file://` those get an opaque
 origin and every bare import fails with `Failed to fetch dynamically imported module`.
-`pnpm preview` is the quickest way to run a build.
+`pnpm preview` is the quickest way to run a build. It has an address of its own, so the browser
+keeps separate progress for it.
 
 Any static file host works. Two routing requirements: unknown paths must fall back to
 `/index.html` (so SPA deep links like `/challenges/css-transitions/hover-lift`
@@ -103,7 +108,7 @@ reference environment.
 | `pnpm test`            | Vitest `unit` + `browser` projects.                                                                                |
 | `pnpm test:unit`       | Node-environment tests only.                                                                                       |
 | `pnpm test:browser`    | Real-Chromium tests only.                                                                                          |
-| `pnpm test:catalog`    | The content gate: every challenge transpiles, every solution passes its grader, every starter fails it.            |
+| `pnpm test:catalog`    | The content gate: every challenge transpiles; with a grader, every solution passes and every starter fails.        |
 | `pnpm test:scripts`    | `node --test` over `scripts/*.test.mjs`.                                                                           |
 | `pnpm verify`          | The whole gate: typecheck, lint, no-disable check, format check, all Vitest projects, script tests.                |
 | `pnpm prepare`         | Sets up the git hooks. `pnpm install` runs it for you.                                                             |
@@ -121,9 +126,9 @@ The test file name IS the environment switch:
 
 `pnpm test` runs `unit` + `browser`. The `catalog` project is excluded from it and runs
 via `pnpm test:catalog` (and inside `pnpm verify`): for every challenge in the registry
-it proves that the starter and solution transpile, that the reference solution passes
-its own grader with zero failing assertions, and that the starter genuinely fails with
-hinted feedback. That takes about a minute and a half on a fast laptop.
+it proves that the starter and solution transpile. For every challenge with a grader, it also
+proves that the reference solution passes with zero failing assertions, and that the starter
+genuinely fails. That takes about a minute and a half on a fast laptop.
 
 Every push runs `pnpm verify` first — see [`AGENTS.md`](AGENTS.md) for the full
 contribution rules.
@@ -176,10 +181,12 @@ Progress semantics worth knowing:
 - Hints and the solution spoiler never gate anything. Viewing the solution before your
   first passing submit marks the solve "assisted" rather than "clean" — a badge, not a
   lock. Revealing hints never downgrades a solve.
-- The grader timeout is configurable in Settings (clamped to 1000–30000 ms); a
+- The grader timeout is configurable in Settings (1000–30000 ms); a
   challenge's own `graderTimeoutMs` always wins over the setting.
-- **Reset progress** (Settings) deletes progress, attempts, notes, and profile. Your
-  settings and code drafts survive it.
+- **Reset progress** (Settings) deletes progress, attempts, notes, and profile in this
+  browser. Your settings and code drafts survive it. The copy on the JSON Server is not
+  deleted, and comes back with the next start. To delete that as well, stop `pnpm dev`, reset,
+  and run `pnpm seed` before you start it again.
 
 ## Editor notes
 
@@ -198,9 +205,8 @@ routes, and progress tracking pick it up with **zero UI changes**. Then make
 its solution.
 
 The integrity suite pins the catalog to the planned counts in
-`src/challenges/categories.ts` (and `series.ts`) — adding a challenge beyond them
-fails the suite **by design**, and means deliberately bumping `plannedCount` (and
-`plannedMembers` for a series) in the same commit. Removing one fails as well.
+`src/challenges/categories.ts` (and `series.ts`) — adding or removing a challenge fails the
+suite **by design**. [`AGENTS.md`](AGENTS.md) lists the numbers that have to change with it.
 
 The binding authoring rules — goals are grader inputs, starters must genuinely fail,
 timing determinism — live in [`AGENTS.md`](AGENTS.md).
