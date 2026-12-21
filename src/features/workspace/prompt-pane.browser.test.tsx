@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { getChallenge } from '@/challenges/registry';
+import { recordClear } from '@/data/operations';
 import { PromptPane } from '@/features/workspace/PromptPane';
+import { useWorkspaceStore } from '@/stores';
 import { renderWithProviders } from '@/test/app-harness';
 
 function hoverLift(): NonNullable<ReturnType<typeof getChallenge>> {
@@ -64,6 +66,38 @@ describe('PromptPane', () => {
     await waitFor(async () => {
       const note = await repository.getNote(challenge.id);
       expect(note?.body).toBe('transition transform + box-shadow');
+    });
+  });
+
+  it('hides an open solution when the challenge is cleared, and records the next reveal again', async () => {
+    const challenge = hoverLift();
+    const { repository } = renderWithProviders(<PromptPane challenge={challenge} />);
+    fireEvent.click(await screen.findByRole('button', { name: /reveal solution/i }));
+    await screen.findByRole('button', { name: /hide solution/i });
+    await waitFor(async () => {
+      const progress = await repository.listProgress();
+      expect(progress.find((record) => record.challengeId === challenge.id)?.viewedSolutionAt).toBeTruthy();
+    });
+
+    act(() => useWorkspaceStore.getState().resetChallengeState(challenge.id));
+    await recordClear(repository, challenge.id);
+    expect(screen.queryByRole('button', { name: /hide solution/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /reveal solution/i }));
+    await waitFor(async () => {
+      const progress = await repository.listProgress();
+      expect(progress.find((record) => record.challengeId === challenge.id)?.viewedSolutionAt).toBeTruthy();
+    });
+  });
+
+  it('records a reveal whose record is gone, as after a reset of all progress', async () => {
+    const challenge = hoverLift();
+    const { repository } = renderWithProviders(<PromptPane challenge={challenge} />);
+    act(() => useWorkspaceStore.getState().setSpoilerShown(challenge.id, true));
+    fireEvent.click(await screen.findByRole('button', { name: /reveal solution/i }));
+    await waitFor(async () => {
+      const progress = await repository.listProgress();
+      expect(progress.find((record) => record.challengeId === challenge.id)?.viewedSolutionAt).toBeTruthy();
     });
   });
 });
