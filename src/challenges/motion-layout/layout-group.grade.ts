@@ -13,8 +13,8 @@ const DURATION_EPSILON_MS = 8;
 export async function grade(ctx: GradeContext): Promise<void> {
   const frames = syncedFrames(ctx.time, () => ctx.animations());
   const [first, second] = ctx.queryAll('.acc');
-  const head = ctx.query('.head');
-  if (!first || !second || head === null) {
+  const [head, secondHead] = ctx.queryAll('.head');
+  if (!first || !second || !head || !secondHead) {
     throw new Error('the grader needs two `.acc` cards with a `.head` button each — keep the class names');
   }
   await frames.play(1);
@@ -24,6 +24,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const heights: number[] = [];
     const tops: number[] = [];
     const gaps: number[] = [];
+    const secondHeight = second.getBoundingClientRect().height;
+    let secondChange = 0;
     const topBefore = second.getBoundingClientRect().top;
     await ctx.click(head);
     await frames.play(SAMPLE_FRAMES, () => {
@@ -32,6 +34,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
       heights.push(upper.height);
       tops.push(lower.top);
       gaps.push(lower.top - upper.bottom);
+      secondChange = Math.max(secondChange, Math.abs(lower.height - secondHeight));
     });
     const change = first.getBoundingClientRect().height - heightBefore;
     for (const { what, samples, from, hint } of [
@@ -66,6 +69,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: `off by up to ${worst.toFixed(1)}px`,
       expected: '12px in every frame',
     });
+    ctx.expect(secondChange <= 0.5, {
+      message: `${when}, the second card keeps its height`,
+      hint: 'Leave `isOpen` inside `Card`, so that each card has its own.',
+    });
     return change;
   };
 
@@ -80,8 +87,19 @@ export async function grade(ctx: GradeContext): Promise<void> {
     hint: 'Let the button switch `isOpen` back.',
   });
 
+  const closedHeights = [first, second].map((card) => card.getBoundingClientRect().height);
+  await ctx.click(secondHead);
+  await frames.play(SAMPLE_FRAMES);
+  const [firstGrowth = 0, secondGrowth = 0] = [first, second].map(
+    (card, index) => card.getBoundingClientRect().height - (closedHeights[index] ?? 0),
+  );
+  ctx.expect(Math.abs(firstGrowth) <= 0.5 && secondGrowth > 1, {
+    message: 'Pressing the second header opens only the second card',
+    hint: 'Leave `isOpen` inside `Card`, so that each card has its own.',
+  });
+
   const code = withoutComments(ctx.source('App.tsx'));
-  ctx.expect(/<LayoutGroup\b/.test(code), {
+  ctx.expect(/<(?:\w+\.)?LayoutGroup\b/.test(code), {
     message: 'A `LayoutGroup` connects the cards',
     hint: "Import `LayoutGroup` from `'motion/react'` and wrap it around both cards.",
   });

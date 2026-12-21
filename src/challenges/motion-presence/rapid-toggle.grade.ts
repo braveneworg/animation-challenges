@@ -6,6 +6,7 @@ import { syncedFrames } from '@/sandbox/synced-frames';
 const HIDDEN_SCALE = 0.8;
 /** Either direction is 24 frames, 0.4 seconds. */
 const FULL_FRAMES = 34;
+const START_EPSILON_MS = 34;
 const DURATION_EPSILON_MS = 8;
 /** A full fade changes the opacity by 0.042 per frame. Twice that, and a little, is not a jump. */
 const LARGEST_STEP = 0.1;
@@ -93,12 +94,15 @@ export async function grade(ctx: GradeContext): Promise<void> {
       { what: 'Hidden without interruption, the card fades out', run: linearRun(exit.fade.map((value) => 1 - value)) },
       { what: 'Hidden without interruption, the card shrinks', run: linearRun(exit.size.map((value) => 1 - value)) },
     ]) {
-      ctx.expect(run !== null && Math.abs(run.durationMs - 400) <= DURATION_EPSILON_MS, {
-        message: `${what} over 0.4 seconds, at an even pace`,
-        hint: "Use `scale: 0.8` and `opacity: 0` for both ends, and `{ duration: 0.4, ease: 'linear' }`.",
-        actual: run === null ? 'a jump, or an uneven pace' : `${run.durationMs.toFixed(0)}ms`,
-        expected: '400ms',
-      });
+      ctx.expect(
+        run !== null && Math.abs(run.durationMs - 400) <= DURATION_EPSILON_MS && run.startMs <= START_EPSILON_MS,
+        {
+          message: `${what} at once, over 0.4 seconds, at an even pace`,
+          hint: "Use `scale: 0.8` and `opacity: 0` for both ends, and `{ duration: 0.4, ease: 'linear' }`.",
+          actual: run === null ? 'a jump, or an uneven pace' : `${run.durationMs.toFixed(0)}ms`,
+          expected: '400ms',
+        },
+      );
     }
   }
   ctx.expect(ctx.query('.card') === null, {

@@ -56,7 +56,8 @@ export const challenge: Challenge = {
     'Opening the first card makes it grow over 0.3 seconds, with `linear` easing, and the second card slides down with it.',
     'Closing the first card makes it shrink over 0.3 seconds, and the second card slides back up with it.',
     'While only the first card is changing, the gap between the two cards stays 12px.',
-    'Each card keeps its own state. A `LayoutGroup` connects them.',
+    'Each card still opens and closes on its own.',
+    'A `LayoutGroup` connects the cards.',
   ],
   starter: {
     'App.tsx': [
@@ -160,13 +161,16 @@ export const challenge: Challenge = {
     '',
     '### Inside the cards',
     '',
-    'The header and the text have `layout="position"`. Without it, the text would be stretched together with the card.',
+    'The header and the text have `layout="position"`. Without it, the text would be squeezed and stretched together with the card.',
     '`motion-layout/distortion-fix` is about that.',
     '',
     '### The pitfall',
     '',
     'Everything in a group is measured whenever one of its members renders. Put the elements that really move each other into',
     'a group, and not the whole page.',
+    '',
+    'Motion restarts an animation only for an element whose own target has changed. Open the second card while the first is',
+    'still moving, and the two finish at different times, so the gap is a few pixels off for a moment.',
   ].join('\n'),
   gradeMode: 'auto',
   hints: [

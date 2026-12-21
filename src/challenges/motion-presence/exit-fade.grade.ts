@@ -43,8 +43,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     }
   };
 
-  const ENTRANCE = 'Leave `initial`, `animate` and `transition` as they are in the starter.';
-  expectRuns('When the page loads', await follow((presence) => presence), ENTRANCE);
+  await frames.play(SAMPLE_FRAMES);
 
   await ctx.click(toggle);
   await frames.play(1);
@@ -56,12 +55,16 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   const exit = await follow((presence) => 1 - presence);
   for (const { what, run } of exit) {
-    const durationMs = run === null ? Number.NaN : run.durationMs;
-    ctx.expect(Math.abs(durationMs - 400) <= DURATION_EPSILON_MS, {
-      message: `When it is hidden, the ${what} of the card changes over 0.4 seconds, at an even pace`,
+    const isOnTime =
+      run !== null && Math.abs(run.durationMs - 400) <= DURATION_EPSILON_MS && run.startMs <= START_EPSILON_MS;
+    ctx.expect(isOnTime, {
+      message: `When it is hidden, the ${what} of the card changes at once, over 0.4 seconds, at an even pace`,
       hint: 'Add `exit={{ opacity: 0, scale: 0.8 }}` to the card.',
-      actual: run === null ? 'a jump, no change, or an uneven pace' : `${durationMs.toFixed(0)}ms`,
-      expected: '400ms',
+      actual:
+        run === null
+          ? 'a jump, no change, or an uneven pace'
+          : `${run.durationMs.toFixed(0)}ms, from ${run.startMs.toFixed(0)}ms on`,
+      expected: '400ms, from 0ms on',
     });
   }
   ctx.expect(ctx.query('.card') === null, {
@@ -72,5 +75,6 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
 
   await ctx.click(toggle);
+  const ENTRANCE = 'Leave `initial`, `animate` and `transition` as they are in the starter.';
   expectRuns('When it is shown again', await follow((presence) => presence), ENTRANCE);
 }
