@@ -47,8 +47,8 @@ export const challenge: Challenge = {
     'it for the current computed `transform`, cancel the flight, and start the new one from there.',
   ].join('\n'),
   goals: [
-    'Go flies the shuttle to 320px over 1000ms, in a straight line.',
-    'Recall flies it back to 0 over 400ms.',
+    'Go flies the shuttle to 320px over 1000ms, at an even pace, by animating `transform`.',
+    'Recall flies it back to 0 over 400ms, also at an even pace.',
     'Either button can interrupt the other: the new flight starts exactly where the shuttle is.',
     'The interrupted flight is cancelled, so there is only ever one animation on the shuttle.',
   ],

@@ -50,6 +50,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     hint: "Overwrite the target on every press, also when a frame is already scheduled. Keep `fill: 'forwards'`.",
   });
 
+  // This burst ends on the lowest segment, the first one on the highest.
+  await ctx.click(week);
   await ctx.click(day);
   await ctx.time.stepFrames(1);
   await ctx.time.seek(0);
@@ -57,9 +59,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     message: 'The next slide starts from where the last one ended',
     hint: 'Read `getComputedStyle(indicator).transform` before you cancel the old slide. Afterwards it is gone.',
   });
+  await ctx.time.seek(250);
+  ctx.expectClose(ctx.matrix(indicator).e, 0, POSITION_EPSILON_PX, {
+    message: 'After pressing Week and then Day in one frame, it ends on Day, at 0',
+    hint: 'The last press counts, whichever segment it is: `target = index * SEGMENT_WIDTH`.',
+  });
   await ctx.time.seek(100);
   const interruptedAt = ctx.matrix(indicator).e;
   await ctx.click(week);
+  ctx.expectClose(ctx.matrix(indicator).e, interruptedAt, POSITION_EPSILON_PX, {
+    message: 'Until the next frame, the press does not move the indicator',
+    hint: 'Read the position and cancel the old slide in the scheduled frame, not in the click handler.',
+  });
   await ctx.time.stepFrames(1);
   ctx.expect(started === 3 && slides().length === 1, {
     message: 'A press during a slide replaces it: there is one animation, not two',

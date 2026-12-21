@@ -1,21 +1,31 @@
 import type { GradeContext } from '@/sandbox/grade-context';
 
+const LABELS = { idle: 'Submit', loading: 'Sending…', success: 'Sent' };
+
 /**
  * Grades `interruption-state/state-machine` by trying every move that is not allowed, in every
  * state, as well as the two that are. The spinner is endless, so nothing settles while it runs.
  */
 export async function grade(ctx: GradeContext): Promise<void> {
   const button = ctx.query('.button');
+  const label = ctx.query('.button-label');
   const spinner = ctx.query('.button-spinner');
   const finish = ctx.query('.finish');
-  if (button === null || spinner === null || finish === null) {
+  if (button === null || label === null || spinner === null || finish === null) {
     throw new Error(
-      'the grader needs `.button`, `.button-spinner` and `.finish` from the starter — keep the class names',
+      'the grader needs `.button`, `.button-label`, `.button-spinner` and `.finish` from the starter — keep the class names',
     );
   }
-  const expectState = (expected: string, message: string, hint: string): void => {
+  const expectState = (expected: keyof typeof LABELS, message: string, hint: string): void => {
     const actual = button.getAttribute('data-state') ?? 'no data-state';
     ctx.expect(actual === expected, { message, hint, actual, expected });
+    const text = label.textContent.trim();
+    ctx.expect(text === LABELS[expected], {
+      message: `${message}, and the label says "${LABELS[expected]}"`,
+      hint: 'Change the label in `render`, together with the attribute, and only after the move turned out to be allowed.',
+      actual: text,
+      expected: LABELS[expected],
+    });
   };
   const cssAnimation = (el: Element): CSSAnimation | undefined =>
     ctx.animations(el).find((animation) => animation instanceof CSSAnimation);

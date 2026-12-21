@@ -36,6 +36,17 @@ test('calls onRead for each counted read, before the value is read', () => {
   expect(seen).toEqual([1, 2]);
 });
 
+test('tells the callback which element is measured', () => {
+  const seen: unknown[] = [];
+  tracker = trackLayoutReads((target) => {
+    seen.push(target);
+  });
+  void document.body.offsetWidth;
+  document.documentElement.getBoundingClientRect();
+  getComputedStyle(document.body);
+  expect(seen).toEqual([document.body, document.documentElement, document.body]);
+});
+
 test('does not count reads made inside untracked, even when the callback throws', () => {
   const active = trackLayoutReads();
   tracker = active;

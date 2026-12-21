@@ -3,14 +3,16 @@ import type { GradeContext } from '@/sandbox/grade-context';
 import { forEachStep } from '@/sandbox/grader-utils';
 
 const TARGET_PX = 240;
-/** One frame of the first slide is 8px, and a submission may or may not move in the frame after a press. */
-const POSITION_EPSILON_PX = 9;
-const REST_EPSILON_PX = 0.5;
+const SLIDE_FRAMES = 30;
+const DISTANCE_EPSILON_PX = 0.5;
+const PACE_FRAMES = 9;
 
 /**
  * Grades `raf-tweening/cancel-restart` frame by frame. A second loop shows up twice: as a jump
- * backwards, and as more than one style write in a frame. 9 frames are 150ms and 15 are 250ms. The
- * last slide gets 35 frames, 583ms, which is well past its 500ms.
+ * backwards, and as more than one style write in a frame.
+ *
+ * A slide is 30 frames. Its pace is measured between two frames on the way, because a submission may
+ * or may not move in the frame right after a press. The last slide gets 35 frames, well past its end.
  */
 export async function grade(ctx: GradeContext): Promise<void> {
   const launch = ctx.query('.launch');
@@ -35,25 +37,37 @@ export async function grade(ctx: GradeContext): Promise<void> {
       previous = position();
     });
 
-  await ctx.click(launch);
-  await play(9);
-  ctx.expectClose(position(), 72, POSITION_EPSILON_PX, {
-    message: '150ms after the press, the puck is at 72px',
-    hint: 'Keep the straight 500ms slide from the starter.',
-  });
+  /** Presses Launch, and checks that the next slide takes 500ms from wherever the puck is. */
+  const expectFreshSlide = async (press: string, hint: string): Promise<void> => {
+    const from = position();
+    const perFrame = (TARGET_PX - from) / SLIDE_FRAMES;
+    await ctx.click(launch);
+    await play(1);
+    const firstStep = position() - from;
+    ctx.expect(firstStep >= -DISTANCE_EPSILON_PX && firstStep <= perFrame + DISTANCE_EPSILON_PX, {
+      message: `After ${press}, the puck sets off from where it is`,
+      hint,
+      actual: `moved ${firstStep.toFixed(1)}px in the first frame`,
+      expected: `at most ${perFrame.toFixed(1)}px`,
+    });
+    const atFirstFrame = position();
+    await play(PACE_FRAMES);
+    ctx.expectClose(position() - atFirstFrame, perFrame * PACE_FRAMES, DISTANCE_EPSILON_PX, {
+      message: `After ${press}, it covers the rest of the way at an even pace in 500ms`,
+      hint,
+    });
+  };
 
-  const interruptedAt = position();
-  await ctx.click(launch);
-  await play(15);
-  ctx.expectClose(position(), (interruptedAt + TARGET_PX) / 2, POSITION_EPSILON_PX, {
-    message: '250ms after a second press, the puck is half-way between where it was and 240px',
-    hint: 'Start again from the current position, with a full 500ms: `from + (TARGET - from) * progress`.',
-  });
+  await expectFreshSlide('the first press', 'Keep the 500ms slide at an even pace from the starter.');
+  await expectFreshSlide(
+    'a second press on the way',
+    'Start again from the current position, with a full 500ms: `from + (TARGET - from) * progress`.',
+  );
 
   await ctx.click(launch);
   await ctx.click(launch);
   await play(35);
-  ctx.expect(largestStepBack <= REST_EPSILON_PX, {
+  ctx.expect(largestStepBack <= DISTANCE_EPSILON_PX, {
     message: 'The puck never moves backwards, however often you press',
     hint: 'Keep the current `x` outside `slide()`, and use it as the starting point of the next slide.',
     actual: `jumped back ${largestStepBack.toFixed(0)}px`,
@@ -68,7 +82,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   const writesAtEnd = writes.count();
   await ctx.time.stepFrames(5);
-  ctx.expect(writes.count() === writesAtEnd && Math.abs(position() - TARGET_PX) <= REST_EPSILON_PX, {
+  ctx.expect(writes.count() === writesAtEnd && Math.abs(position() - TARGET_PX) <= DISTANCE_EPSILON_PX, {
     message: 'The puck stops at 240px, and so does the loop',
     hint: 'Clamp progress at 1, and ask for another frame only while it is below 1.',
     actual: `at ${position().toFixed(1)}px`,

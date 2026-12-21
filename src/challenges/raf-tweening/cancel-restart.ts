@@ -41,7 +41,7 @@ export const challenge: Challenge = {
     'from wherever the puck is now.',
   ].join('\n'),
   goals: [
-    'Pressing Launch slides the puck from 0 to 240px in a straight line over 500ms.',
+    'Pressing Launch slides the puck from 0 to 240px at an even pace over 500ms, with `transform`.',
     'Pressing it again on the way starts a new 500ms slide from where the puck is. It never moves backwards.',
     'Only one loop runs at a time, however often you press: the puck’s style is written at most once per frame.',
     'The puck stops at 240px.',

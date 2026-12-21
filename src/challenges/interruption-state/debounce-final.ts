@@ -53,8 +53,8 @@ export const challenge: Challenge = {
   tags: ['waapi', 'raf', 'coalescing', 'interruption'],
   brief: [
     'The white indicator slides to whichever segment you choose. Every press starts a new animation on top of',
-    'the ones before it, so a burst of changes in one frame, from a held key or a script, piles up slides that',
-    'nobody will ever see.',
+    'the ones before it, so a burst of changes in one frame, such as a script restoring settings, piles up',
+    'slides that nobody will ever see.',
     '',
     'Let a press only record where the indicator should go. Then start one slide in the next animation frame,',
     'to the last place recorded. If the indicator is already moving, the new slide replaces the old one and',
@@ -65,7 +65,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     'Several presses in one frame start one slide, not one each.',
-    'That slide takes 250ms and ends on the segment pressed last: 0, 88 or 176px along.',
+    'That slide animates `transform`, takes 250ms and ends on the segment pressed last: 0, 88 or 176px along.',
     'There is never more than one animation on the indicator.',
     'A press during a slide carries on from where the indicator is, without a jump.',
   ],

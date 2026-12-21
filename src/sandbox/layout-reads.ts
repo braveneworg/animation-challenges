@@ -30,13 +30,13 @@ export interface LayoutReadTracker {
  * Counts how often layout is read, by wrapping the DOM members that force it. For graders that have
  * to prove an animation does NOT measure the page in every frame.
  *
- * `onRead` runs at every counted read, just before it, for graders that care about the order of reads
- * and writes.
+ * `onRead` runs at every counted read, just before it, and receives the element that is measured. It
+ * is for graders that care about the order of reads and writes, or about what is read.
  *
  * Every `getComputedStyle` call counts, whatever is read from it. Some properties force layout and
  * the rest force styles to be worked out, and a frame loop can do without either.
  */
-export function trackLayoutReads(onRead?: () => void): LayoutReadTracker {
+export function trackLayoutReads(onRead?: (target: unknown) => void): LayoutReadTracker {
   let reads = 0;
   let isPaused = false;
   const restores: (() => void)[] = [];
@@ -52,7 +52,7 @@ export function trackLayoutReads(onRead?: () => void): LayoutReadTracker {
       [kind](this: unknown, ...args: unknown[]): unknown {
         if (!isPaused) {
           reads += 1;
-          onRead?.();
+          onRead?.(name === 'getComputedStyle' ? args[0] : this);
         }
         return Reflect.apply(original, this, args);
       },

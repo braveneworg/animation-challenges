@@ -1,11 +1,24 @@
 import type { Challenge } from '@/challenges/types';
 
-const INDEX_HTML = ['<div class="glider"></div>', ''].join('\n');
+const INDEX_HTML = ['<button class="launch" type="button">Launch</button>', '<div class="glider"></div>', ''].join(
+  '\n',
+);
 
 const STYLES_CSS = [
+  '.launch {',
+  '  padding: 8px 16px;',
+  '  border: none;',
+  '  border-radius: 8px;',
+  '  background: #0f172a;',
+  '  color: white;',
+  '  font: 600 14px/1 system-ui, sans-serif;',
+  '  cursor: pointer;',
+  '}',
+  '',
   '.glider {',
   '  width: 48px;',
   '  height: 24px;',
+  '  margin-top: 16px;',
   '  border-radius: 24px 4px 4px 24px;',
   '  background: #0ea5e9;',
   '}',
@@ -22,20 +35,22 @@ export const challenge: Challenge = {
   estimatedMinutes: 10,
   tags: ['raf', 'delta-time', 'frame-rate'],
   brief: [
-    'The glider should fly at 120 pixels per second. The loop moves it 3px every frame and hopes for the best,',
-    'so its speed depends on the screen. At 60 frames per second that is 180px per second. On a 120Hz display',
+    'Press Launch and the glider should fly at 120 pixels per second. The loop moves it 3px every frame and',
+    'hopes for the best, so its speed depends on the screen. At 60 frames per second that is 180px per second. On a 120Hz display',
     'it is twice that, and on a busy machine that drops frames it is less.',
     '',
     'Make the speed a fact about time instead. In each frame, work out how many seconds have passed since the',
     'one before, and move the glider by `SPEED` times that.',
   ].join('\n'),
   goals: [
-    'The glider moves at 120px per second: after half a second it has gone 60px.',
+    'After Launch the glider moves at 120px per second: 60px in every half second.',
+    'It sets off from where it stands, without a jump in the first frame.',
     'At 30 frames per second it moves just as fast as at 60.',
     'The movement comes from a `requestAnimationFrame` loop that writes `transform`.',
   ],
   starter: {
     'index.ts': [
+      "const launch = document.querySelector('.launch');",
       "const glider = document.querySelector<HTMLElement>('.glider');",
       'const TRACK = 360;',
       'let x = 0;',
@@ -46,7 +61,7 @@ export const challenge: Challenge = {
       '  requestAnimationFrame(frame);',
       '}',
       '',
-      'requestAnimationFrame(frame);',
+      "launch?.addEventListener('click', () => requestAnimationFrame(frame), { once: true });",
       '',
     ].join('\n'),
     'index.html': INDEX_HTML,
@@ -54,6 +69,7 @@ export const challenge: Challenge = {
   },
   solution: {
     'index.ts': [
+      "const launch = document.querySelector('.launch');",
       "const glider = document.querySelector<HTMLElement>('.glider');",
       'const TRACK = 360;',
       'const SPEED = 120; // Pixels per second.',
@@ -68,7 +84,7 @@ export const challenge: Challenge = {
       '  requestAnimationFrame(frame);',
       '}',
       '',
-      'requestAnimationFrame(frame);',
+      "launch?.addEventListener('click', () => requestAnimationFrame(frame), { once: true });",
       '',
     ].join('\n'),
     'index.html': INDEX_HTML,
@@ -81,7 +97,8 @@ export const challenge: Challenge = {
     'timestamp it passes in tells you, so `(now - last) / 1000` is the length of this frame in seconds, and',
     'speed times time is distance. Twice as many frames means steps half as long, and the same speed.',
     '',
-    'The first frame has nothing to compare with, so it moves nothing and only records the time.',
+    'The first frame has nothing to compare with, so it moves nothing and only records the time. Start with',
+    '`last = 0` instead, and the first delta is the whole time since the page was opened.',
     '',
     '### The pitfall',
     '',
