@@ -16,6 +16,14 @@ export interface CatalogEntry extends Omit<Challenge, 'series'> {
   series?: { id: string; label: string } | undefined;
 }
 
+export interface CatalogIntegrityOptions {
+  /**
+   * Whether the catalog is meant to be complete. Then every planned count has to be met exactly.
+   * Otherwise it is only an upper limit, so that the rules can be tested with a few challenges.
+   */
+  readonly isComplete?: boolean | undefined;
+}
+
 /** Deterministic code-point ordering; the default `sort` comparator is never left implicit. */
 function compareStrings(a: string, b: string): number {
   if (a < b) return -1;
@@ -54,7 +62,10 @@ function haveIdenticalFiles(a: ChallengeFiles, b: ChallengeFiles): boolean {
  * grader, the starter fails it) are absent: all three need the transpile worker and runner, which
  * arrive in Plan 02.
  */
-export function checkCatalogIntegrity(challenges: readonly CatalogEntry[]): string[] {
+export function checkCatalogIntegrity(
+  challenges: readonly CatalogEntry[],
+  { isComplete = false }: CatalogIntegrityOptions = {},
+): string[] {
   const violations: string[] = [];
   const knownIds = new Set(challenges.map((entry) => entry.id));
 
@@ -97,9 +108,7 @@ export function checkCatalogIntegrity(challenges: readonly CatalogEntry[]): stri
     }
   }
 
-  // Series membership (spec §4.2). Ceilings and consistency, not completeness: series fill up
-  // across Plans 03 and 06, so a partially authored series is legal. The last content batch owns
-  // tightening member counts to equality, alongside the category ceilings.
+  // Series membership (spec §4.2).
   const membersBySeries = new Map<string, CatalogEntry[]>();
   for (const entry of challenges) {
     const ref = entry.series;
@@ -112,7 +121,11 @@ export function checkCatalogIntegrity(challenges: readonly CatalogEntry[]): stri
   for (const series of SERIES) {
     const members = membersBySeries.get(series.id) ?? [];
 
-    if (members.length > series.plannedMembers) {
+    if (isComplete && members.length !== series.plannedMembers) {
+      violations.push(
+        `series "${series.id}": ${members.length} members, but the complete catalog has exactly ${series.plannedMembers}`,
+      );
+    } else if (members.length > series.plannedMembers) {
       violations.push(`series "${series.id}": ${members.length} members exceeds the planned ${series.plannedMembers}`);
     }
 
@@ -139,19 +152,23 @@ export function checkCatalogIntegrity(challenges: readonly CatalogEntry[]): stri
     }
   }
 
-  // Ceilings, not equalities, and deliberately so: content arrives across six later plans, and an
-  // equality check would fail every run until the final challenge lands. The last content plan is
-  // what tightens these to equality.
-  for (const category of CATEGORIES) {
-    const actual = challenges.filter((entry) => entry.categoryId === category.id).length;
-    if (actual > category.plannedCount) {
-      violations.push(`${category.id}: ${actual} challenges exceeds the planned ${category.plannedCount}`);
+  for (const { id, plannedCount } of CATEGORIES) {
+    const actual = challenges.filter((entry) => entry.categoryId === id).length;
+    if (isComplete && actual !== plannedCount) {
+      violations.push(`${id}: ${actual} challenges, but the complete catalog has exactly ${plannedCount}`);
+    } else if (actual > plannedCount) {
+      violations.push(`${id}: ${actual} challenges exceeds the planned ${plannedCount}`);
     }
   }
 
-  if (challenges.length > TOTAL_PLANNED_CHALLENGES) {
+  const total = challenges.length;
+  if (isComplete && total !== TOTAL_PLANNED_CHALLENGES) {
     violations.push(
-      `catalog holds ${challenges.length} challenges, which exceeds the planned total of ${TOTAL_PLANNED_CHALLENGES}`,
+      `catalog holds ${total} challenges, but the complete catalog has exactly ${TOTAL_PLANNED_CHALLENGES}`,
+    );
+  } else if (total > TOTAL_PLANNED_CHALLENGES) {
+    violations.push(
+      `catalog holds ${total} challenges, which exceeds the planned total of ${TOTAL_PLANNED_CHALLENGES}`,
     );
   }
 
