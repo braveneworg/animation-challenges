@@ -37,6 +37,21 @@ export function numericFunction(value: unknown): NumericFunction | null {
   };
 }
 
+export type UnknownFunction = (...args: readonly unknown[]) => unknown;
+
+/** Like `numericFunction`, for exports that take or return objects and functions. The caller narrows the result. */
+export function callableFunction(value: unknown): UnknownFunction | null {
+  if (typeof value !== 'function') return null;
+  return (...args) => Reflect.apply(value, undefined, [...args]);
+}
+
+/** Reads a numeric field from an unknown value. Anything else becomes `NaN`, which fails every `expectClose`. */
+export function numberField(value: unknown, key: string): number {
+  if (typeof value !== 'object' || value === null) return Number.NaN;
+  const field: unknown = Reflect.get(value, key);
+  return typeof field === 'number' ? field : Number.NaN;
+}
+
 /**
  * Finds the first running CSS Transition among `animations` (pass `ctx.animations(el)` directly)
  * whose `transitionProperty` is one of `properties` — a single name like `['transform']`, or a
