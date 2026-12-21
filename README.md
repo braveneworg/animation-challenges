@@ -61,6 +61,9 @@ If one of the two stops, the other stops as well.
 > ignores its `--host` option. While `pnpm dev` or `pnpm server` runs, others on your
 > network can read and change your saved progress.
 
+The server does not notice changes that something else makes to `server/db.json`, and
+overwrites them. Stop it before you edit that file or seed the database.
+
 Seeding the mirror database:
 
 ```bash
@@ -97,7 +100,7 @@ reference environment.
 | `pnpm dev`             | The app at `http://localhost:5174` and the progress server at `http://localhost:3002`, together.                   |
 | `pnpm build`           | Type-check (`tsc -b`), then a production build of both entries into `dist/`.                                       |
 | `pnpm preview`         | Serve `dist/` locally over http.                                                                                   |
-| `pnpm server`          | Seed `server/db.json` if missing, then serve the JSON Server mirror at `http://localhost:3002` (watch, CORS on).   |
+| `pnpm server`          | Seed `server/db.json` if missing, then serve the JSON Server mirror at `http://localhost:3002` (CORS on).          |
 | `pnpm seed`            | Regenerate `server/db.json` deterministically; `--demo` adds sample failed attempts.                               |
 | `pnpm typecheck`       | `tsc -b` across all project references.                                                                            |
 | `pnpm lint`            | oxlint with type-aware rules.                                                                                      |
