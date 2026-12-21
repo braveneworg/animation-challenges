@@ -56,7 +56,7 @@ export const challenge: Challenge = {
   goals: [
     'The lamp’s opacity always matches the knob: 1 at 0px, 0.2 at 200px, and in proportion between them.',
     'When "Send back" returns the knob to 40px, the lamp brightens with it, to 0.84.',
-    'The component does not use `useState`.',
+    'The opacity comes from `x` through `useTransform`, and the component keeps no React state.',
   ],
   starter: {
     'App.tsx': [

@@ -1,5 +1,5 @@
 import type { GradeContext } from '@/sandbox/grade-context';
-import { forEachStep, pxNumber } from '@/sandbox/grader-utils';
+import { forEachStep, pxNumber, withoutComments } from '@/sandbox/grader-utils';
 
 /** The way out is 120 frames, 2 seconds. */
 const FRAMES_OUT = 124;
@@ -50,8 +50,9 @@ export async function grade(ctx: GradeContext): Promise<void> {
   await ctx.click(nudge);
   await expectMatch('On the way back', FRAMES_BACK, 40);
 
-  ctx.expect(!/\buseState\b/.test(ctx.source('App.tsx')), {
-    message: 'The component does not use `useState`',
-    hint: 'A motion value reaches the page without a render. Pass it to `style` directly.',
+  const code = withoutComments(ctx.source('App.tsx'));
+  ctx.expect(/\buseTransform\s*[(<]/.test(code) && !/\buse(?:State|Reducer)\b/.test(code), {
+    message: 'The opacity comes from `useTransform`, and the component keeps no React state',
+    hint: 'A motion value reaches the page without a render. Pass the one from `useTransform` to `style` directly.',
   });
 }

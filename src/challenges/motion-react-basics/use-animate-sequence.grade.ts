@@ -5,7 +5,8 @@ import { linearRun, type LinearRun } from '@/sandbox/linear-run';
 /** Three moves of 18 frames, and a few more for the changeovers. */
 const SAMPLE_FRAMES = 70;
 /** Between two moves, the awaiting function has to wake up and motion has to start: up to three frames. */
-const TIME_EPSILON_MS = 51;
+const HANDOVER_MS = 51;
+const DURATION_EPSILON_MS = 8;
 const MOVES = [
   { name: 'slides 120px to the right', line: "await animate('.runner', { x: 120 }, STEP);" },
   { name: 'grows to 1.2 times its size', line: "await animate('.runner', { scale: 1.2 }, STEP);" },
@@ -39,7 +40,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   let previousEnd = 0;
   for (const [index, { name, line }] of MOVES.entries()) {
     const run: LinearRun | null = linearRun(samples.map((sample) => sample[index] ?? Number.NaN));
-    ctx.expect(run !== null && Math.abs(run.durationMs - 300) <= TIME_EPSILON_MS / 3, {
+    ctx.expect(run !== null && Math.abs(run.durationMs - 300) <= DURATION_EPSILON_MS, {
       message: `The runner ${name} at an even pace over 300ms`,
       hint: `Give this move a line of its own: \`${line}\``,
       actual: run === null ? 'no even movement from start to end' : `${run.durationMs.toFixed(0)}ms`,
@@ -47,7 +48,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
     const start = run?.startMs ?? Number.NaN;
     // One millisecond early is a rounding matter. Anything more is an overlap.
-    ctx.expect(start >= previousEnd - 1 && start <= previousEnd + TIME_EPSILON_MS, {
+    ctx.expect(start >= previousEnd - 1 && start <= previousEnd + HANDOVER_MS, {
       message: index === 0 ? `It ${name} as soon as Play is pressed` : `It ${name} only when the move before is done`,
       hint: 'Put `await` in front of every call to `animate()`, so that the next line waits.',
       actual: `from ${start.toFixed(0)}ms on`,

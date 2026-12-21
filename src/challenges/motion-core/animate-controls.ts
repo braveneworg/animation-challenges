@@ -57,8 +57,8 @@ export const challenge: Challenge = {
     '- **Finish** takes it straight to the end.',
   ].join('\n'),
   goals: [
-    'The puck moves 240px (`x`) over 2 seconds, with `linear` easing.',
-    'Pause stops it where it is, and Play carries on from there.',
+    'The puck moves 240px to the right over 2 seconds, with `linear` easing.',
+    'Pause stops it where it is, and Play carries on from there, at any speed.',
     'After Double speed it moves at 240px per second instead of 120.',
     'Finish puts it at 240px at once.',
   ],
@@ -66,7 +66,7 @@ export const challenge: Challenge = {
     'index.ts': [
       "import { animate } from 'motion';",
       '',
-      "animate('.puck', { x: 240 }, { duration: 2, ease: 'linear' });",
+      "animate('.puck', { transform: 'translateX(240px)' }, { duration: 2, ease: 'linear' });",
       "const onPress = (selector: string, action: () => void) => document.querySelector(selector)?.addEventListener('click', action);",
       '',
       "onPress('.pause', () => {});",
@@ -82,7 +82,7 @@ export const challenge: Challenge = {
     'index.ts': [
       "import { animate } from 'motion';",
       '',
-      "const controls = animate('.puck', { x: 240 }, { duration: 2, ease: 'linear' });",
+      "const controls = animate('.puck', { transform: 'translateX(240px)' }, { duration: 2, ease: 'linear' });",
       "const onPress = (selector: string, action: () => void) => document.querySelector(selector)?.addEventListener('click', action);",
       '',
       "onPress('.pause', () => controls.pause());",
@@ -118,6 +118,9 @@ export const challenge: Challenge = {
     '',
     '`play()` on a finished animation starts it again from the beginning. If a button may be pressed at any time, decide what',
     'should happen after the end.',
+    '',
+    'The puck animates `transform`, which motion hands to the browser. The shorthand `x` is animated by motion itself, and in',
+    'version 13 that kind jumps ahead when you press Play after a pause at double speed.',
     '',
     "### Compared with the browser's own",
     '',

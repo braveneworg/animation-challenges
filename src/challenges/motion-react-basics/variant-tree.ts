@@ -142,7 +142,7 @@ export const challenge: Challenge = {
     '',
     '### The pitfall',
     '',
-    'A row with an `animate` prop of its own no longer follows the parent. That is useful when you want it, and puzzling when you',
+    'A row with an `animate` or `initial` prop of its own no longer follows the parent. That is useful when you want it, and puzzling when you',
     'do not.',
     '',
     'Plain elements in between do no harm. The name travels through React context, so a `div` between the panel and a row does',

@@ -1,5 +1,5 @@
 import type { GradeContext } from '@/sandbox/grade-context';
-import { pxNumber } from '@/sandbox/grader-utils';
+import { pxNumber, withoutComments } from '@/sandbox/grader-utils';
 import { linearRun } from '@/sandbox/linear-run';
 import { syncedFrames } from '@/sandbox/synced-frames';
 
@@ -7,7 +7,8 @@ import { syncedFrames } from '@/sandbox/synced-frames';
 const SAMPLE_FRAMES = 50;
 const RISE_PX = 24;
 /** Two frames: motion starts its animations on the first frame it gets, not at the call. */
-const TIME_EPSILON_MS = 34;
+const START_EPSILON_MS = 34;
+const TIME_EPSILON_MS = 8;
 
 /** Grades `motion-core/stagger-nodes` from the dots' positions and opacities in every frame. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -18,7 +19,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     for (const { el, rise, fade } of dots) {
       const opacity = pxNumber(ctx.computed(el, 'opacity'));
       const offset = ctx.matrix(el).f;
-      // While it waits, motion hides the element but does not move it to its starting point yet.
+      // On the virtual clock, motion moves a waiting element to its starting point only when its turn comes.
       rise.push(opacity === 0 && offset === 0 ? 0 : 1 - offset / RISE_PX);
       fade.push(opacity);
     }
@@ -40,8 +41,9 @@ export async function grade(ctx: GradeContext): Promise<void> {
       },
     );
     const starts = runs.map((run) => run?.startMs ?? Number.NaN);
+    const [first = Number.NaN] = starts;
     ctx.expect(
-      starts.every((ms, index) => Math.abs(ms - index * 100) <= TIME_EPSILON_MS),
+      first <= START_EPSILON_MS && starts.every((ms, index) => Math.abs(ms - first - index * 100) <= TIME_EPSILON_MS),
       {
         message: `Each dot ${what} 100ms after the one before it`,
         hint: 'Add `delay: stagger(0.1)` to the options. motion counts in seconds.',
@@ -51,7 +53,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     );
   }
 
-  ctx.expect(/\bstagger\s*\(/.test(ctx.source('index.ts')), {
+  ctx.expect(/\bstagger\s*\(/.test(withoutComments(ctx.source('index.ts'))), {
     message: 'The delays come from `stagger()`',
     hint: "Import it next to `animate`: `import { animate, stagger } from 'motion';`",
   });

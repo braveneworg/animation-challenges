@@ -22,6 +22,7 @@ const STYLES_CSS = [
   '  height: 24px;',
   '  border-radius: 50%;',
   '  background: #f97316;',
+  '  opacity: 0;',
   '}',
   '',
 ].join('\n');

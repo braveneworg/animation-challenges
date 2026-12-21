@@ -7,7 +7,8 @@ const RISE_PX = 16;
 /** The entrance is 30 frames, half a second. */
 const SAMPLE_FRAMES = 40;
 /** Two frames: motion starts its animations on the first frame it gets, not at the mount. */
-const TIME_EPSILON_MS = 34;
+const START_EPSILON_MS = 34;
+const DURATION_EPSILON_MS = 8;
 
 /** Grades `motion-react-basics/motion-div`: the state before the first frame, and every frame after it. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -37,15 +38,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
     { what: 'fades in', samples: fade },
   ]) {
     const run = linearRun(samples);
-    ctx.expect(run !== null && Math.abs(run.durationMs - 500) <= TIME_EPSILON_MS && run.startMs <= TIME_EPSILON_MS, {
-      message: `The card ${what} at an even pace over 500ms, from the start`,
-      hint: "Set `transition={{ duration: 0.5, ease: 'linear' }}`. motion counts in seconds.",
-      actual:
-        run === null
-          ? 'no even movement from start to end'
-          : `${run.durationMs.toFixed(0)}ms, from ${run.startMs.toFixed(0)}ms on`,
-      expected: '500ms, from 0ms on',
-    });
+    ctx.expect(
+      run !== null && Math.abs(run.durationMs - 500) <= DURATION_EPSILON_MS && run.startMs <= START_EPSILON_MS,
+      {
+        message: `The card ${what} at an even pace over 500ms, from the start`,
+        hint: "Set `transition={{ duration: 0.5, ease: 'linear' }}`. motion counts in seconds.",
+        actual:
+          run === null
+            ? 'no even movement from start to end'
+            : `${run.durationMs.toFixed(0)}ms, from ${run.startMs.toFixed(0)}ms on`,
+        expected: '500ms, from 0ms on',
+      },
+    );
   }
   ctx.expectClose(offset(), 0, 0.1, {
     message: 'The card ends in its place',
