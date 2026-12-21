@@ -4,25 +4,29 @@ const ROUND_MS = 1200;
 const NUMBER = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
 const EPSILON = 0.2;
 
-/** Points of the drawing that tell the two shapes apart, for all four sides. The star passes between a side and a core. */
-const TIPS = [
-  [60, 6],
-  [114, 60],
-  [60, 114],
-  [6, 60],
-] as const;
-const SIDES = [
-  [77, 43],
-  [77, 77],
-  [43, 77],
-  [43, 43],
-] as const;
-const CORES = [
-  [70, 50],
-  [70, 70],
-  [50, 70],
-  [50, 50],
-] as const;
+const CIRCLE =
+  'M 60 12 C 86.5 12, 108 33.5, 108 60 C 108 86.5, 86.5 108, 60 108 C 33.5 108, 12 86.5, 12 60 C 12 33.5, 33.5 12, 60 12 Z';
+const STAR = 'M 60 4 Q 60 60, 116 60 Q 60 60, 60 116 Q 60 60, 4 60 Q 60 60, 60 4 Z';
+const OUTLINE_EPSILON = 0.6;
+
+const pointsAlong = (path: SVGPathElement, count: number): readonly DOMPoint[] => {
+  const length = path.getTotalLength();
+  return Array.from({ length: count }, (_, index) => path.getPointAtLength((length * index) / count));
+};
+
+/** How far the outline of `path` strays from that of the reference, at most, in units of the drawing. */
+function outlineMiss(path: SVGPathElement, reference: string): number {
+  const ideal = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  ideal.setAttribute('d', reference);
+  const [idealPoints, points] = [pointsAlong(ideal, 600), pointsAlong(path, 600)];
+  const strays = (from: readonly DOMPoint[], to: readonly DOMPoint[]): number =>
+    Math.max(
+      ...from
+        .filter((_, index) => index % 10 === 0)
+        .map(({ x, y }) => Math.min(...to.map((point) => Math.hypot(point.x - x, point.y - y)))),
+    );
+  return Math.max(strays(points, idealPoints), strays(idealPoints, points));
+}
 
 /**
  * Grades the measurable part of `svg-animation/shape-morph`: both shapes, and whether every number
@@ -44,8 +48,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   if (animation === undefined) return;
 
-  const isFilled = ([x, y]: readonly [number, number]): boolean => shape.isPointInFill(new DOMPoint(x, y));
-  const shapeAt = async (ms: number) => {
+  const shapeAt = async (ms: number, reference?: string) => {
     const d = await ctx.styleAt(shape, 'd', ms);
     return {
       commands: d
@@ -53,23 +56,23 @@ export async function grade(ctx: GradeContext): Promise<void> {
         .replaceAll(/[^a-z]/gi, '')
         .replace(/^path/, ''),
       numbers: (d.match(NUMBER) ?? []).map(Number),
-      tips: TIPS.filter(isFilled).length,
-      sides: SIDES.filter(isFilled).length,
-      cores: CORES.filter(isFilled).length,
+      miss: reference === undefined ? 0 : outlineMiss(shape, reference),
     };
   };
 
-  const circle = await shapeAt(0);
-  ctx.expect(circle.tips === 0 && circle.sides === 4 && circle.cores === 4, {
+  const circle = await shapeAt(0, CIRCLE);
+  ctx.expect(circle.miss <= OUTLINE_EPSILON, {
     message: 'At the start of a round, the shape is the circle',
     hint: 'Leave the `from` keyframe as it is.',
+    actual: `up to ${circle.miss.toFixed(1)} away from its outline`,
+    expected: `at most ${OUTLINE_EPSILON}`,
   });
-  const star = await shapeAt(ROUND_MS);
-  ctx.expect(star.tips === 4 && star.sides === 0 && star.cores === 4, {
+  const star = await shapeAt(ROUND_MS, STAR);
+  ctx.expect(star.miss <= OUTLINE_EPSILON, {
     message: 'After 1200ms, the shape is the star: four points, with sides that curve in',
-    hint: 'The points of the star stay at (60, 4), (116, 60), (60, 116) and (4, 60). Only the control points are new.',
-    actual: `${star.tips} of 4 points, ${4 - star.sides} of 4 sides curved in, ${star.cores} of 4 parts of the middle`,
-    expected: '4 of 4 each',
+    hint: 'The points of the star stay at (60, 4), (116, 60), (60, 116) and (4, 60). Each new control point lies two thirds of the way to the old one.',
+    actual: `up to ${star.miss.toFixed(1)} away from its outline`,
+    expected: `at most ${OUTLINE_EPSILON}`,
   });
   ctx.expect(circle.commands === star.commands, {
     message: 'Both paths have the same commands in the same order',

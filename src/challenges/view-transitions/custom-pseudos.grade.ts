@@ -26,7 +26,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const style = getComputedStyle(document.documentElement, `::view-transition-${name}(root)`);
     const matrix = new DOMMatrix(style.transform === 'none' ? '' : style.transform);
     const [x = 0, y = 0] = style.translate === 'none' ? [] : style.translate.split(' ').map(pxNumber);
-    const isUpright = matrix.a === 1 && matrix.d === 1 && matrix.b === 0 && matrix.c === 0;
+    const isUpright =
+      [matrix.a, matrix.d].every((value) => value === 1) &&
+      [matrix.b, matrix.c].every((value) => value === 0) &&
+      [style.scale, style.rotate].every((value) => value === 'none');
     return { opacity: pxNumber(style.opacity), x: matrix.e + x, y: matrix.f + y, isUpright };
   };
 

@@ -29,8 +29,9 @@ const PARTS = [
 export async function grade(ctx: GradeContext): Promise<void> {
   const badge = ctx.query('.badge');
   const core = ctx.query('.core');
-  if (badge === null || core === null) {
-    throw new Error('the grader needs the `.badge` drawing and its `.core` — keep the class names');
+  const halo = ctx.query('.halo');
+  if (badge === null || core === null || halo === null) {
+    throw new Error('the grader needs the `.badge` drawing with `.core` and `.halo` — keep the class names');
   }
   const parts = PARTS.map((part) => {
     const el = ctx.query(part.selector);
@@ -39,17 +40,21 @@ export async function grade(ctx: GradeContext): Promise<void> {
   });
   const isNear = (value: string, expected: readonly number[], epsilon: number): boolean => {
     // `filter: none` is the same as no blur.
+    if (!/^(?:none$|rgb|blur\()/.test(value)) return false;
     const actual = value === 'none' ? [0] : numbersIn(value);
     return expected.every((number, index) => Math.abs((actual[index] ?? Number.NaN) - number) <= epsilon);
   };
   const expectFill = (when: string): void => {
-    const fill = ctx.computed(core, 'fill');
-    ctx.expect(fill.includes('#glow'), {
-      message: `${when}, the core is filled with the gradient`,
-      hint: 'Remove the rule that gives `.core` another `fill` on hover.',
-      actual: fill,
-      expected: 'url("#glow")',
-    });
+    const fills = [core, halo].map((el) => ctx.computed(el, 'fill'));
+    ctx.expect(
+      fills.every((fill) => fill.includes('#glow')),
+      {
+        message: `${when}, the core and the halo are filled with the gradient`,
+        hint: 'Do not give `.core` or `.halo` another `fill` on hover.',
+        actual: fills.join(' and '),
+        expected: 'url("#glow")',
+      },
+    );
   };
   const expectState = (when: string, state: 'rest' | 'hovered'): void => {
     for (const { el, selector, property, epsilon, ...ends } of parts) {

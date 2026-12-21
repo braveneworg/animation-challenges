@@ -168,7 +168,8 @@ export const challenge: Challenge = {
     'The layers hang on the `<html>` element, and not on your panel. A selector such as `.panel::view-transition-new(root)`',
     'matches nothing.',
     '',
-    'During the transition the page cannot be clicked, because the layers cover it. Keep it short.',
+    'During the transition the page cannot be clicked, because the layers cover it. Only the keyboard still works. Keep it',
+    'short.',
   ].join('\n'),
   gradeMode: 'auto',
   hints: [

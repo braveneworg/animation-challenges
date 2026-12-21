@@ -42,7 +42,7 @@ export const challenge: Challenge = {
   goals: [
     'Hovering the badge changes both colors of the gradient over 400ms, with `linear` easing.',
     'At the same time the halo changes from `blur(0px)` to `blur(6px)`.',
-    'The core is always filled with the gradient, and never with a plain color.',
+    'The core and the halo are always filled with the gradient, and never with a plain color.',
     'When the pointer leaves, everything changes back in the same way.',
   ],
   starter: {

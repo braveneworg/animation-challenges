@@ -89,6 +89,7 @@ export const challenge: Challenge = {
     'Normally, every press of Swap starts exactly one view transition, and changes the scene.',
     'If the user prefers reduced motion, no view transition is started, and the scene changes at once.',
     'If the browser has no `document.startViewTransition`, the scene changes at once, without an error.',
+    'If the setting changes while the page is open, the next press already follows it.',
     'In every case, one press changes the scene exactly once.',
   ],
   starter: {

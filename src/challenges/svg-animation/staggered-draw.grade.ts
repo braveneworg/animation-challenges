@@ -34,7 +34,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     for (const [index, stroke] of strokes.entries()) {
       const progress = Math.min(Math.max((ms - index * STEP_MS) / DRAW_MS, 0), 1);
       const offset = pxNumber(ctx.computed(stroke, 'stroke-dashoffset'));
-      const isWholeDash = pxNumber(ctx.computed(stroke, 'stroke-dasharray')) === 100;
+      const isWholeDash =
+        pxNumber(ctx.computed(stroke, 'stroke-dasharray')) === 100 && stroke.getAttribute('pathLength') === '100';
       const miss = isWholeDash ? Math.abs(offset - 100 * (1 - progress)) : Number.POSITIVE_INFINITY;
       worst[index] = Math.max(worst[index] ?? 0, miss);
     }
@@ -42,7 +43,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   for (const [index, name] of NAMES.entries()) {
     ctx.expect((worst[index] ?? Number.NaN) <= EPSILON, {
       message: `The ${name} stroke is hidden before it starts, and is then drawn at an even speed`,
-      hint: 'Keep `stroke-dasharray: 100`, `linear`, and the fill mode `both`, which hides a stroke during its delay.',
+      hint: 'Keep `pathLength="100"`, `stroke-dasharray: 100`, `linear`, and the fill mode `both`, which hides a stroke during its delay.',
       actual: `off by up to ${(worst[index] ?? Number.NaN).toFixed(0)} of 100`,
       expected: `at most ${EPSILON}`,
     });

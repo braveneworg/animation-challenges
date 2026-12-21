@@ -21,7 +21,7 @@ export const challenge: Challenge = {
   brief: [
     'The letter N has three strokes, and all three are drawn at the same time. A hand would draw them one after another.',
     '',
-    'Start each stroke 200ms after the one before it. The strokes overlap a little, because each of them takes 600ms.',
+    'Start each stroke 200ms after the one before it. The strokes overlap, because each of them takes 600ms.',
     '',
     'Every path has `pathLength="100"`. So the same keyframes fit all three, although the strokes are not equally long.',
   ].join('\n'),

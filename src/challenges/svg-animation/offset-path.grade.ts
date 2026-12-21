@@ -15,6 +15,16 @@ export async function grade(ctx: GradeContext): Promise<void> {
   if (sky === null || comet === null || !(trail instanceof SVGPathElement)) {
     throw new Error('the grader needs `.sky`, `.comet` and the `.trail` path — keep the class names');
   }
+  const curve = trail
+    .getAttribute('d')
+    ?.match(/-?\d+(?:\.\d+)?/g)
+    ?.join(' ');
+  ctx.expect(curve === '20 100 120 -20 220 100', {
+    message: 'The dashed curve is the one from the starter',
+    hint: 'Leave the HTML as it is: `M 20 100 Q 120 -20 220 100`.',
+    actual: trail.getAttribute('d'),
+    expected: 'M 20 100 Q 120 -20 220 100',
+  });
   const [animation] = ctx.animations(comet);
   ctx.expect(animation !== undefined && ctx.timingOf(animation).duration === DURATION_MS, {
     message: 'An animation of 800ms moves the comet',
@@ -30,6 +40,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     const { left, top, width, height } = comet.getBoundingClientRect();
     return { x: left + width / 2 - origin.left, y: top + height / 2 - origin.top, width, height };
   };
+  // The outline of the comet is the same when it flies backwards, so that is checked by the property.
+  const isForwards = /^auto(?: 0deg)?$/.test(ctx.computed(comet, 'offset-rotate'));
   let farthest = 0;
   let worstTurn = 0;
   await forEachStep(SAMPLES.length, async (index) => {
@@ -58,10 +70,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
     actual: `up to ${farthest.toFixed(1)}px away from it`,
     expected: `at most ${EPSILON_PX}px`,
   });
-  ctx.expect(worstTurn <= EPSILON_PX, {
+  ctx.expect(worstTurn <= EPSILON_PX && isForwards, {
     message: 'The comet points in the direction of the curve',
     hint: 'Leave `offset-rotate` at its default, `auto`.',
-    actual: `its outline is up to ${worstTurn.toFixed(1)}px off`,
+    actual: isForwards ? `its outline is up to ${worstTurn.toFixed(1)}px off` : 'it does not fly with its nose first',
     expected: 'the outline of a comet turned along the curve',
   });
 

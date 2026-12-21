@@ -3,6 +3,8 @@ import { cssTransitionOn } from '@/sandbox/grader-utils';
 
 const DURATION_MS = 500;
 const EPSILON = 0.6;
+/** How far `ease-in-out` has come after a quarter of the time. */
+const QUARTER_PROGRESS = 0.129;
 
 /** Grades `svg-animation/animate-d` from the box around the wave, which follows the animated `d`. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -29,12 +31,18 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: 'a transition',
     });
     if (transition === null) return;
-    const { duration, delay, easing } = transition.effect?.getTiming() ?? {};
-    ctx.expect(duration === DURATION_MS && delay === 0 && easing === 'ease-in-out', {
-      message: `${when}, it takes 500ms with \`ease-in-out\``,
+    const { duration, delay } = transition.effect?.getTiming() ?? {};
+    ctx.expect(duration === DURATION_MS && delay === 0, {
+      message: `${when}, it takes 500ms`,
       hint: 'Use `transition: d 500ms ease-in-out`.',
-      actual: `${String(duration)}ms, ${String(easing)}, after ${String(delay)}ms`,
-      expected: '500ms, ease-in-out, after 0ms',
+      actual: `${String(duration)}ms after ${String(delay)}ms`,
+      expected: '500ms after 0ms',
+    });
+    const from = when === 'On hover' ? fullHeight : 0;
+    await ctx.time.seek(DURATION_MS / 4);
+    ctx.expectClose(box().height, Math.abs(from - fullHeight * QUARTER_PROGRESS), EPSILON, {
+      message: `${when}, it starts slowly, with \`ease-in-out\``,
+      hint: 'Use `transition: d 500ms ease-in-out`.',
     });
     await ctx.time.seek(DURATION_MS / 2);
     ctx.expectClose(box().height, fullHeight / 2, EPSILON, {

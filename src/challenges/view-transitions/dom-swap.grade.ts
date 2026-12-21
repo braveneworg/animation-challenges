@@ -3,7 +3,7 @@ import { logViewTransitions, snapshotAnimations } from '@/sandbox/view-transitio
 
 /**
  * Grades `view-transitions/dom-swap` with two presses. It records the calls of
- * `document.startViewTransition`, and what the panel shows at the moment of each call. The fade
+ * `document.startViewTransition`, and what the panel shows when the browser is about to call the update function. The fade
  * itself runs in real time, so the grader waits for the promises of the transition.
  */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -19,8 +19,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
     expected: 'Day',
   });
 
-  const scenesAtStart: string[] = [];
-  const log = logViewTransitions(() => scenesAtStart.push(scene()));
+  const scenesBeforeUpdate: string[] = [];
+  const log = logViewTransitions(() => scenesBeforeUpdate.push(scene()));
   const press = async (when: string, from: string, to: string): Promise<boolean> => {
     const already = log.started.length;
     await ctx.click(button);
@@ -33,11 +33,13 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: 1,
     });
     if (count !== 1 || transition === undefined) return false;
-    ctx.expect(scenesAtStart.at(-1) === from, {
-      message: `${when}: the panel still shows ${from} when the transition starts`,
-      hint: 'Call `swapScene()` inside the function that you pass to `startViewTransition`, and not before.',
-      actual: scenesAtStart.at(-1),
-      expected: from,
+    await transition.updateCallbackDone.catch(() => undefined);
+    const before = scenesBeforeUpdate.at(-1);
+    ctx.expect(before === from && scene() === to, {
+      message: `${when}: the function passed to \`startViewTransition\` changes the panel from ${from} to ${to}`,
+      hint: 'Call `swapScene()` inside the function that you pass to `startViewTransition`, and nowhere else.',
+      actual: `${before ?? 'nothing'} before it, ${scene()} after it`,
+      expected: `${from} before it, ${to} after it`,
     });
     const isRunning = await transition.ready.then(
       () => true,
