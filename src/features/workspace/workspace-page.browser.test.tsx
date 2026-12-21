@@ -247,4 +247,19 @@ describe('workspace layout breakpoint transition', () => {
     );
     await page.viewport(1280, 800);
   }, 40_000);
+
+  it('keeps the selected tab when the window is widened and narrowed again', async () => {
+    await page.viewport(390, 844);
+    renderApp({ path: HOVER_LIFT });
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'Output' }));
+    expect(screen.getByRole('tab', { name: 'Output' }).getAttribute('aria-selected')).toBe('true');
+
+    await page.viewport(1280, 800);
+    await waitFor(() => expect(screen.queryByRole('tab', { name: 'Brief' })).toBeNull());
+    await page.viewport(390, 844);
+
+    const outputTab = await screen.findByRole('tab', { name: 'Output' });
+    expect(outputTab.getAttribute('aria-selected')).toBe('true');
+    await page.viewport(1280, 800);
+  }, 40_000);
 });
