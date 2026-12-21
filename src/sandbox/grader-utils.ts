@@ -106,3 +106,8 @@ export function layoutBox(el: HTMLElement): LayoutBox {
 export function viewScrollOffset(subject: LayoutBox, viewportHeight: number, progress: number): number {
   return subject.top - viewportHeight + progress * (viewportHeight + subject.height);
 }
+
+/** Source text without its comments, for graders that look for a call or a prop in it. */
+export function withoutComments(source: string): string {
+  return source.replaceAll(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, '');
+}

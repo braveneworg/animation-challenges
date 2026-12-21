@@ -9,6 +9,7 @@ import {
   pxNumber,
   scriptedAnimations,
   viewScrollOffset,
+  withoutComments,
 } from '@/sandbox/grader-utils';
 
 // `cssTransitionOn` narrows its input with `instanceof CSSTransition`, the same way every grader
@@ -141,4 +142,18 @@ test('viewScrollOffset is where the leading edge enters at progress 0 and the tr
 
 test('viewScrollOffset centres the subject at progress 0.5', () => {
   expect(viewScrollOffset({ top: 700, height: 200 }, 600, 0.5)).toBe(500);
+});
+
+test('withoutComments removes line, block and JSX comments, and keeps the code around them', () => {
+  const source = [
+    'animate(a); // animate(b)',
+    '/* animate(c)',
+    ' animate(d) */ animate(e);',
+    '{/* animate(f) */}',
+  ].join('\n');
+  expect(withoutComments(source).match(/animate\(\w\)/g)).toEqual(['animate(a)', 'animate(e)']);
+});
+
+test('withoutComments keeps a URL in a string', () => {
+  expect(withoutComments("load('https://example.com/a.js');")).toBe("load('https://example.com/a.js');");
 });
