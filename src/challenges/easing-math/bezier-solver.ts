@@ -100,8 +100,9 @@ export const challenge: Challenge = {
     '',
     '### The pattern',
     '',
-    'Newton first, with halving as a fallback, is how browsers and animation libraries usually do it. Many also prepare',
-    'a small table of `x` values, to begin with a better guess.',
+    'Newton first, with halving as a fallback, is also how Chromium and WebKit solve these curves. Motion leaves Newton',
+    'out and halves the interval 12 times, because its author found that to be just as fast. That is a little less exact',
+    'than this challenge asks for. Halving alone needs about 20 rounds to pass here.',
   ].join('\n'),
   gradeMode: 'auto',
   hints: [

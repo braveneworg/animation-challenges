@@ -28,7 +28,7 @@ export const challenge: Challenge = {
   ].join('\n'),
   goals: [
     '`springPosition(t, options)` follows the formula in the brief, for any `from`, `to`, `stiffness`, `damping` and `mass` with a damping ratio below 1.',
-    'At `t` = 0 it returns exactly `from`.',
+    'At `t` = 0 it returns `from`.',
     'It overshoots: from 0 to 100, with stiffness 170, damping 14 and mass 1, it goes above 113 before it settles.',
     'Long afterwards it has come to rest at `to`.',
   ],

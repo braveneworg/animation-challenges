@@ -52,7 +52,7 @@ export const challenge: Challenge = {
     '',
     '`a - b` is the distance left, and it is multiplied by a factor between 0 and 1. Do that twice, and the factors',
     'multiply: `exp(-λ·dt) × exp(-λ·dt)` is `exp(-λ·2dt)`. So two short steps and one long step agree exactly, and the',
-    'frame rate drops out.',
+    'frame rate drops out. (If the target moves between the steps, a small difference remains.)',
     '',
     'The factor is never negative, so the result cannot pass the target. For a very long step it is almost 0, which',
     'simply means "arrived".',

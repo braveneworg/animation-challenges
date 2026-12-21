@@ -2,6 +2,7 @@ import type { GradeContext } from '@/sandbox/grade-context';
 import { callableFunction, numberField } from '@/sandbox/grader-utils';
 
 const EPSILON = 1e-6;
+const START_EPSILON = 1e-9;
 const TIMES = [0, 0.05, 0.1, 0.25, 0.5, 1.5] as const;
 
 interface SpringOptions {
@@ -57,11 +58,9 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: wrongAt === undefined ? undefined : `${positionAt(wrongAt, options).toFixed(4)} after ${wrongAt}s`,
       expected: wrongAt === undefined ? undefined : reference(wrongAt, options).toFixed(4),
     });
-    ctx.expect(positionAt(0, options) === options.from, {
-      message: `For ${name}, the position at 0 is exactly ${options.from}`,
+    ctx.expectClose(positionAt(0, options), options.from, START_EPSILON, {
+      message: `For ${name}, the position at 0 is ${options.from}`,
       hint: 'At `t` = 0 the decay is 1, the cosine is 1 and the sine is 0, so only `to - (to - from)` is left.',
-      actual: positionAt(0, options),
-      expected: options.from,
     });
     ctx.expectClose(positionAt(30, options), options.to, EPSILON, {
       message: `For ${name}, the position after 30 seconds is ${options.to}`,

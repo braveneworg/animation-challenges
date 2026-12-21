@@ -2,6 +2,11 @@ import type { GradeContext } from '@/sandbox/grade-context';
 import { callableFunction, numericFunction } from '@/sandbox/grader-utils';
 
 const EPSILON = 1e-4;
+/**
+ * In the middle of `(1, 0, 0, 1)` the curve is vertical, so a tiny error in `x` is a large one in the
+ * result. Good solvers differ by up to about 0.01 there.
+ */
+const MIDDLE_EPSILON = 0.02;
 const TIMES = [0.1, 0.25, 0.4, 0.47, 0.6, 0.7, 0.85, 0.97] as const;
 
 const curve = (first: number, second: number, t: number): number =>
@@ -75,6 +80,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
       hint,
       actual: wrongAt === undefined ? undefined : `${ease(wrongAt).toFixed(4)} at ${wrongAt}`,
       expected: wrongAt === undefined ? undefined : reference(points, wrongAt).toFixed(4),
+    });
+    ctx.expectClose(ease(0.5), reference(points, 0.5), MIDDLE_EPSILON, {
+      message: `For ${name}, the middle has a sensible value too`,
+      hint: 'Where the slope of `x` is 0, Newton’s guess is `Infinity` or `NaN`. Check each guess before you use it.',
     });
     ctx.expect(ease(0) === 0 && ease(1) === 1, {
       message: `For ${name}, the ends are exactly 0 and 1`,
