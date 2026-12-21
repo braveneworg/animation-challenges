@@ -162,7 +162,8 @@ export function installTimeController(
 
     async settle(options?: { timeoutMs?: number | undefined }): Promise<void> {
       const timeoutMs = options?.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS;
-      for (const animation of scrubbed) animation.play();
+      // Only what is still paused: `play()` would bring back an animation the submission has cancelled.
+      for (const animation of scrubbed) if (animation.playState === 'paused') animation.play();
       scrubbed.clear();
       const finite = win.document.getAnimations().filter((animation) => {
         const end = animation.effect?.getComputedTiming().endTime;

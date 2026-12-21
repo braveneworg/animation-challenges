@@ -26,6 +26,27 @@ test('still returns the real measurements', () => {
   expect(document.body.getBoundingClientRect().width).toBe(expected);
 });
 
+test('calls onRead for each counted read, before the value is read', () => {
+  const seen: number[] = [];
+  const active = trackLayoutReads(() => seen.push(active.count()));
+  tracker = active;
+  void document.body.offsetWidth;
+  active.untracked(() => document.body.offsetWidth);
+  void document.body.offsetWidth;
+  expect(seen).toEqual([1, 2]);
+});
+
+test('tells the callback which element is measured', () => {
+  const seen: unknown[] = [];
+  tracker = trackLayoutReads((target) => {
+    seen.push(target);
+  });
+  void document.body.offsetWidth;
+  document.documentElement.getBoundingClientRect();
+  getComputedStyle(document.body);
+  expect(seen).toEqual([document.body, document.documentElement, document.body]);
+});
+
 test('does not count reads made inside untracked, even when the callback throws', () => {
   const active = trackLayoutReads();
   tracker = active;
