@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest';
 
 import {
+  callableFunction,
   cssTransitionOn,
   forEachStep,
+  numberField,
   numericFunction,
   pxNumber,
   scriptedAnimations,
@@ -81,6 +83,20 @@ test('numericFunction wraps a real function and forwards arguments', () => {
 test('numericFunction turns non-numeric returns into NaN instead of leaking them', () => {
   const wrapped = numericFunction(() => 'not a number');
   expect(Number.isNaN(wrapped?.(1) ?? 0)).toBe(true);
+});
+
+test('callableFunction wraps a function that returns anything, and rejects everything else', () => {
+  expect(callableFunction((options: { size: number }) => ({ double: options.size * 2 }))?.({ size: 4 })).toEqual({
+    double: 8,
+  });
+  expect(callableFunction({ call: 'me' })).toBeNull();
+});
+
+test('numberField reads a numeric field, and gives NaN when there is none', () => {
+  expect(numberField({ position: 4 }, 'position')).toBe(4);
+  expect(numberField({ position: '4' }, 'position')).toBeNaN();
+  expect(numberField({}, 'position')).toBeNaN();
+  expect(numberField(null, 'position')).toBeNaN();
 });
 
 test('cssTransitionOn finds the transition whose property is in the list', () => {
