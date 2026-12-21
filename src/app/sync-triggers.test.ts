@@ -26,6 +26,7 @@ interface Harness {
   documentEvents: ReturnType<typeof fakeEvents>;
   syncCalls: number;
   flushCalls: number;
+  cancelCalls: number;
   results: SyncResult[];
   resolveSync(result?: Partial<SyncResult>): Promise<void>;
   detach(): void;
@@ -41,6 +42,7 @@ function startHarness(): Harness {
     documentEvents,
     syncCalls: 0,
     flushCalls: 0,
+    cancelCalls: 0,
     results: [],
     hidden: false,
     resolveSync: async (result = {}) => {
@@ -62,6 +64,9 @@ function startHarness(): Harness {
       flush: () => {
         harness.flushCalls += 1;
         return Promise.resolve();
+      },
+      cancelSync: () => {
+        harness.cancelCalls += 1;
       },
     },
     onSynced: (result) => harness.results.push(result),
@@ -126,5 +131,12 @@ describe('startSyncTriggers', () => {
     expect(harness.windowEvents.count('online')).toBe(0);
     expect(harness.windowEvents.count('pagehide')).toBe(0);
     expect(harness.documentEvents.count('visibilitychange')).toBe(0);
+  });
+
+  it('cancels a running sync on detach, because a repository for another server may take over', () => {
+    const harness = startHarness();
+    expect(harness.cancelCalls).toBe(0);
+    harness.detach();
+    expect(harness.cancelCalls).toBe(1);
   });
 });

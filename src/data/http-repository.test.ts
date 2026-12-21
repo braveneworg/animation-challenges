@@ -210,4 +210,13 @@ describe('HttpProgressRepository', () => {
     const error = await expectHttpError(new HttpProgressRepository('http://api', broken.fetchFn).clearAll());
     expect(error.status).toBe(500);
   });
+
+  it('gives up on a server that does not answer', async () => {
+    const silentFetch: FetchLike = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('timed out')));
+      });
+    const repo = new HttpProgressRepository('http://api', silentFetch, { timeoutMs: 5 });
+    await expect(repo.listProgress()).rejects.toThrow('timed out');
+  });
 });

@@ -17,6 +17,13 @@ import { sequentialForEach } from '@/lib/sequential-for-each';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** Syncs and resets wait for each other, so one request without an answer must not block them all. */
+const REQUEST_TIMEOUT_MS = 5000;
+
+export interface HttpRepositoryOptions {
+  timeoutMs?: number | undefined;
+}
+
 export class HttpRepositoryError extends Error {
   readonly status: number | undefined;
 
@@ -78,14 +85,16 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 export class HttpProgressRepository implements SyncableProgressStore {
   private readonly baseUrl: string;
   private readonly fetchFn: FetchLike;
+  private readonly timeoutMs: number;
 
-  constructor(baseUrl: string, fetchFn: FetchLike) {
+  constructor(baseUrl: string, fetchFn: FetchLike, options: HttpRepositoryOptions = {}) {
     this.baseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
     this.fetchFn = fetchFn;
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   private request(path: string, init?: RequestInit): Promise<Response> {
-    return this.fetchFn(`${this.baseUrl}${path}`, init);
+    return this.fetchFn(`${this.baseUrl}${path}`, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
   }
 
   private async readBody(response: Response, context: string): Promise<unknown> {

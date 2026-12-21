@@ -18,6 +18,10 @@ const attempt: Attempt = {
 };
 const note: Note = { id: 'a/b', challengeId: 'a/b', body: 'mine', updatedAt: T_OLD };
 
+function nextMacrotask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 describe('reset', () => {
   it('deletes both copies, so that the next sync brings nothing back', async () => {
     const { mirrored, local, remote } = makeFixture();
@@ -56,24 +60,102 @@ describe('reset', () => {
     expect(await local.listProgress()).toEqual([]);
   });
 
-  it('waits for a running sync, which could otherwise write back what it has already read', async () => {
+  it('stops a running sync, which could otherwise write back what it has already read', async () => {
     const { mirrored, local, remote } = makeFixture();
     remote.progress.set('a/b', record);
-    const rendezvous = makeRendezvous();
+    const { signal, reached, release, gate } = makeRendezvous();
     const listNotes = remote.listNotes.bind(remote);
     remote.listNotes = async (): Promise<Note[]> => {
-      rendezvous.signal();
-      await rendezvous.gate;
+      signal();
+      await gate;
       return listNotes();
     };
 
     const syncing = mirrored.sync();
-    await rendezvous.reached;
+    await reached;
+    const waiting = mirrored.sync(); // asked for before the reset, so it is out of date as well
     const resetting = mirrored.reset();
-    rendezvous.release();
-    await Promise.all([syncing, resetting]);
+    release();
 
+    expect((await syncing).status).toBe('cancelled');
+    expect((await waiting).status).toBe('cancelled');
+    expect(await resetting).toBe('cleared');
     expect(await local.listProgress()).toEqual([]);
     expect(remote.progress.size).toBe(0);
+  });
+
+  it('clears this browser at once, also while the server does not answer', async () => {
+    const { mirrored, local, remote } = makeFixture();
+    await local.upsertProgress(record);
+    remote.listProgress = () => new Promise<ProgressRecord[]>(() => undefined);
+    void mirrored.sync();
+
+    void mirrored.reset();
+    await nextMacrotask();
+
+    expect(await local.listProgress()).toEqual([]);
+  });
+
+  it('deletes a write from before the reset that reaches the server late', async () => {
+    const { mirrored, remote } = makeFixture();
+    const { signal, reached, release, gate } = makeRendezvous();
+    const upsert = remote.upsertProgress.bind(remote);
+    remote.upsertProgress = async (rec): Promise<ProgressRecord> => {
+      signal();
+      await gate;
+      return upsert(rec);
+    };
+    await mirrored.upsertProgress(record);
+    await reached;
+
+    const resetting = mirrored.reset();
+    await nextMacrotask(); // long enough for a reset that does not wait to be over
+    release();
+    await resetting;
+    await mirrored.flush();
+
+    expect(remote.progress.size).toBe(0);
+  });
+
+  it('holds back a sync that starts while the server is still deleting', async () => {
+    const { mirrored, local, remote } = makeFixture();
+    remote.progress.set('a/b', record);
+    const { signal, reached, release, gate } = makeRendezvous();
+    const clearAll = remote.clearAll.bind(remote);
+    remote.clearAll = async (): Promise<void> => {
+      signal();
+      await gate;
+      return clearAll();
+    };
+
+    const resetting = mirrored.reset();
+    await reached;
+    const syncing = mirrored.sync();
+    await nextMacrotask();
+    release();
+    await Promise.all([resetting, syncing]);
+
+    expect(await local.listProgress()).toEqual([]);
+  });
+
+  it('keeps what is recorded while the server is still deleting', async () => {
+    const { mirrored, local, remote } = makeFixture();
+    const { signal, reached, release, gate } = makeRendezvous();
+    const clearAll = remote.clearAll.bind(remote);
+    remote.clearAll = async (): Promise<void> => {
+      signal();
+      await gate;
+      return clearAll();
+    };
+
+    const resetting = mirrored.reset();
+    await reached;
+    await mirrored.upsertProgress(record);
+    release();
+    await resetting;
+    await mirrored.sync();
+
+    expect(await local.listProgress()).toEqual([record]);
+    expect(remote.progress.get('a/b')).toEqual(record);
   });
 });

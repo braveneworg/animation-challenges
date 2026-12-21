@@ -41,7 +41,7 @@ export function SettingsPage(): React.JSX.Element {
     setStatus(
       result === 'cleared'
         ? 'Progress cleared. Settings and drafts were kept.'
-        : 'Progress cleared in this browser only. The server did not delete its copy, which comes back when it runs again. To delete that as well, start the server and reset once more.',
+        : 'Progress cleared in this browser only. The server did not delete all of its copy, and what is left can come back. To delete that as well, start the server and reset once more.',
     );
   };
 
@@ -145,7 +145,7 @@ export function SettingsPage(): React.JSX.Element {
             </Button>
           }
           title="Delete all progress?"
-          description="Progress records, attempt history, notes, and profile are deleted, here and on the server. Settings and code drafts are kept."
+          description="Progress records, attempt history, notes, and profile are deleted, in this browser and on the JSON Server that is set above. Settings and code drafts are kept."
           confirmLabel="Delete progress"
           onConfirm={() => {
             void resetProgress().catch((error: unknown) => {
