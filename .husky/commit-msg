@@ -1,0 +1,3 @@
+#!/bin/sh
+# Validates the message against commitlint.config.mjs.
+pnpm exec commitlint --edit "$1"
