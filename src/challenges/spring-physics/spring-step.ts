@@ -103,5 +103,5 @@ export const challenge: Challenge = {
     'Order matters: `velocity += acceleration * dt` FIRST, then `position += velocity * dt` with the new velocity.',
   ],
   series: { id: 'spring-settle', label: 'Spring settle' },
-  relatedIds: ['easing-math/lerp'],
+  relatedIds: ['easing-math/lerp', 'easing-timing/linear-spring', 'motion-react-basics/spring-tuning'],
 };
