@@ -114,6 +114,18 @@ test('settle resumes scrubbed animations and reaches the end state', async () =>
   expect(translationX(el)).toBeCloseTo(80, 0);
 });
 
+test('settle leaves an animation that was cancelled after a seek cancelled', async () => {
+  installed = installTimeController(window, 'virtual');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const animation = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100, fill: 'forwards' });
+  await installed.controller.seek(50);
+  animation.cancel();
+  await installed.controller.settle();
+  expect(animation.playState).toBe('idle');
+  el.remove();
+});
+
 test('settle does not hang on an infinite animation', async () => {
   installed = installTimeController(window, 'virtual');
   const el = addBox('i-box');
