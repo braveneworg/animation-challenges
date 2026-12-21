@@ -11,6 +11,7 @@ import { safeString } from '@/runner/safe-string';
 import { gradeMounted } from '@/sandbox/grade-mounted';
 import { installLoopGuard } from '@/sandbox/loop-guard-runtime';
 import { createMountedStage } from '@/sandbox/mounted-stage';
+import { trackSkippedTransitions } from '@/sandbox/skipped-transitions';
 import { trackTimers } from '@/sandbox/tracked-timers';
 
 type ErrorScope = Extract<FrameMessage, { type: 'error' }>['scope'];
@@ -41,6 +42,7 @@ export function startHarness(win: Window & typeof globalThis): void {
 
   const loopGuard = installLoopGuard(win);
   const timers = trackTimers(win);
+  const isSkippedTransition = trackSkippedTransitions(win);
 
   let environment: SandboxEnvironment = DEFAULT_ENVIRONMENT;
   // Guards the timer-sweep hazard (spec §6.7): TimeController's `stepFrames`/`settle` pacing runs
@@ -197,7 +199,7 @@ export function startHarness(win: Window & typeof globalThis): void {
     postError('mount', event.message);
   });
   win.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-    postError('mount', safeString(event.reason));
+    if (!isSkippedTransition(event.reason)) postError('mount', safeString(event.reason));
   });
 
   post({ v: PROTOCOL_VERSION, type: 'ready' });
