@@ -8,7 +8,8 @@ const HOVERED = 1.06;
 const PRESSED = 0.94;
 /** A change is 9 frames, 0.15 seconds. */
 const SAMPLE_FRAMES = 16;
-const TIME_EPSILON_MS = 34;
+const START_EPSILON_MS = 34;
+const DURATION_EPSILON_MS = 8;
 
 /** Grades `motion-gestures/hover-tap` through the whole life of a press: over, down, up and away. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -23,12 +24,15 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
     ctx.expectClose(scale(), to, 0.002, { message: `${when}, the button goes to ${to} times its size`, hint });
     const run = linearRun(progress);
-    ctx.expect(run !== null && Math.abs(run.durationMs - 150) <= TIME_EPSILON_MS && run.startMs <= TIME_EPSILON_MS, {
-      message: `${when}, the change takes 150ms, at an even pace`,
-      hint: "Add `transition={{ duration: 0.15, ease: 'linear' }}`. Without it, motion uses a spring for `scale`.",
-      actual: run === null ? 'no even change' : `${run.durationMs.toFixed(0)}ms`,
-      expected: '150ms',
-    });
+    ctx.expect(
+      run !== null && Math.abs(run.durationMs - 150) <= DURATION_EPSILON_MS && run.startMs <= START_EPSILON_MS,
+      {
+        message: `${when}, the change takes 150ms, at an even pace`,
+        hint: "Add `transition={{ duration: 0.15, ease: 'linear' }}`. Without it, motion uses a spring for `scale`.",
+        actual: run === null ? 'no even change' : `${run.durationMs.toFixed(0)}ms`,
+        expected: '150ms',
+      },
+    );
   };
 
   await frames.play(1);

@@ -6,7 +6,7 @@ import { syncedFrames } from '@/sandbox/synced-frames';
 /** Opening takes 42 frames and closing 36, plus a few for the handovers. */
 const SAMPLE_FRAMES = 54;
 const FADE_MS = 300;
-const DURATION_EPSILON_MS = 17;
+const DURATION_EPSILON_MS = 8;
 /** Motion waits for a promise, and starts the next animation on the frame after that. */
 const HANDOVER_MS = 51;
 

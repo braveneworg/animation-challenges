@@ -1,5 +1,5 @@
 import type { GradeContext } from '@/sandbox/grade-context';
-import { pxNumber } from '@/sandbox/grader-utils';
+import { pxNumber, withoutComments } from '@/sandbox/grader-utils';
 import { linearRun } from '@/sandbox/linear-run';
 import { syncedFrames } from '@/sandbox/synced-frames';
 
@@ -9,8 +9,8 @@ const STEP_MS = 120;
 /** The last tile is done after 52 frames, 0.86 seconds. */
 const SAMPLE_FRAMES = 64;
 /** Two frames: React mounts first, and motion starts on the first frame it gets. */
-const TIME_EPSILON_MS = 34;
-const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*/g;
+const START_EPSILON_MS = 34;
+const TIME_EPSILON_MS = 8;
 
 /** Grades `motion-orchestration/stagger-children` from every tile's position and opacity in every frame. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -40,7 +40,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     );
     const starts = runs.map((run) => run?.startMs ?? Number.NaN);
     const [first = Number.NaN] = starts;
-    ctx.expect(Math.abs(first - FIRST_START_MS) <= TIME_EPSILON_MS, {
+    ctx.expect(first >= FIRST_START_MS - TIME_EPSILON_MS && first <= FIRST_START_MS + START_EPSILON_MS, {
       message: `The first tile ${what} from 200ms on`,
       hint: 'Hold all tiles back with `startDelay`: `stagger(0.12, { startDelay: 0.2 })`.',
       actual: `from ${first.toFixed(0)}ms on`,
@@ -48,7 +48,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
     const gaps = starts.slice(1).map((start, index) => start - (starts[index] ?? Number.NaN));
     ctx.expect(
-      gaps.every((gap) => Math.abs(gap - STEP_MS) <= TIME_EPSILON_MS / 2),
+      gaps.every((gap) => Math.abs(gap - STEP_MS) <= TIME_EPSILON_MS),
       {
         message: `Each of the others ${what} 120ms after the one before it`,
         hint: "Add `transition: { delayChildren: stagger(0.12, …) }` to the parent's `shown` variant.",
@@ -58,7 +58,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     );
   }
 
-  ctx.expect(!/\bdelay\s*:/.test(ctx.source('App.tsx').replaceAll(COMMENTS, '')), {
+  ctx.expect(!/\bdelay\s*:/.test(withoutComments(ctx.source('App.tsx'))), {
     message: 'No tile has a `delay` of its own',
     hint: 'Let the parent work out the delays, with `delayChildren` in its `shown` variant.',
   });

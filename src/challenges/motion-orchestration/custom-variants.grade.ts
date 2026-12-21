@@ -1,14 +1,14 @@
 import type { GradeContext } from '@/sandbox/grade-context';
+import { withoutComments } from '@/sandbox/grader-utils';
 import { linearRun } from '@/sandbox/linear-run';
 import { syncedFrames } from '@/sandbox/synced-frames';
 
 const SCORES = [40, 90, 60, 100, 75] as const;
 /** The tallest bar takes 30 frames, half a second. */
 const SAMPLE_FRAMES = 40;
-const DURATION_EPSILON_MS = 17;
+const DURATION_EPSILON_MS = 8;
 /** Two frames: React mounts first, and motion starts on the first frame it gets. */
 const START_EPSILON_MS = 34;
-const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*/g;
 
 /** Grades `motion-orchestration/custom-variants` from the height of every bar in every frame. */
 export async function grade(ctx: GradeContext): Promise<void> {
@@ -62,7 +62,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: '0ms each',
     },
   );
-  ctx.expect(/\bcustom\s*=/.test(ctx.source('App.tsx').replaceAll(COMMENTS, '')), {
+  ctx.expect(/\bcustom\s*=/.test(withoutComments(ctx.source('App.tsx'))), {
     message: 'The bars tell the variant their score with `custom`',
     hint: 'Add `custom={score}` to each bar.',
   });

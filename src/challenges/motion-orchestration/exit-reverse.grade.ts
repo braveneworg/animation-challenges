@@ -7,7 +7,7 @@ const SHIFT_PX = 24;
 const STEP_MS = 120;
 /** Either direction takes 44 frames, 0.74 seconds, plus a few for the handovers. */
 const SAMPLE_FRAMES = 58;
-const TIME_EPSILON_MS = 17;
+const TIME_EPSILON_MS = 8;
 /** Motion waits for a promise, and starts the next animation on the frame after that. */
 const HANDOVER_MS = 51;
 
