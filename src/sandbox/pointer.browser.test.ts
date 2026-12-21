@@ -60,3 +60,16 @@ test('sends events that bubble to the window, from the primary pointer', () => {
   expect(seen.map(({ type }) => type)).toEqual(['pointerdown', 'pointerup']);
   expect(seen.every(({ isPrimary, button }) => isPrimary && button === 0)).toBe(true);
 });
+
+test('stamps its events with the time of the page, which graders may have replaced', () => {
+  const seen = record(window);
+  const original = Object.getOwnPropertyDescriptor(performance, 'now');
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => 1234 });
+  try {
+    pressPointer(box()).release();
+  } finally {
+    if (original === undefined) Reflect.deleteProperty(performance, 'now');
+    else Object.defineProperty(performance, 'now', original);
+  }
+  expect(seen.map(({ timeStamp }) => timeStamp)).toEqual([1234, 1234]);
+});
