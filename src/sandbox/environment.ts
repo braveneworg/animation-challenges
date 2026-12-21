@@ -26,6 +26,22 @@ export function patchMatchMedia(win: Window & typeof globalThis, forcedReducedMo
 }
 
 /**
+ * Makes `win`'s own viewport the default root of every `IntersectionObserver` created in it.
+ *
+ * In a same-origin iframe the default root is the TOP-LEVEL viewport. The grading frame is parked
+ * outside that (see `SandboxFrame`), so a correct observer would work in the preview and never
+ * fire while being graded. A submission is written as if it were the whole page, so its own
+ * viewport is the one it means. An explicit `root` is left alone.
+ */
+export function defaultIntersectionRootToFrame(win: Window & typeof globalThis): void {
+  win.IntersectionObserver = class extends win.IntersectionObserver {
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      super(callback, { ...options, root: options?.root ?? win.document });
+    }
+  };
+}
+
+/**
  * Near-duplicate of `forEachSheetRule` in `src/sandbox/grade-context.ts` — deliberately not
  * shared. This walker only needs to reach `@media`/other grouping rules to flip reduced-motion
  * blocks and rewrite `:hover` selectors; it never needs to see the individual keyframe steps

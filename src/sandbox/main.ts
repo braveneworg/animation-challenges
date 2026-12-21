@@ -1,3 +1,4 @@
+import { defaultIntersectionRootToFrame } from '@/sandbox/environment';
 import { startHarness } from '@/sandbox/harness';
 
 // DEVIATION FROM THE BRIEF'S LITERAL two-line file — documented, not a lint/type workaround.
@@ -26,4 +27,5 @@ if (import.meta.env.DEV) {
   }
 }
 
+defaultIntersectionRootToFrame(window);
 startHarness(window);

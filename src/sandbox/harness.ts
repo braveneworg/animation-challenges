@@ -154,6 +154,9 @@ export function startHarness(win: Window & typeof globalThis): void {
   const mount = async (payload: MountPayload): Promise<void> => {
     resetStage();
     lastMount = payload;
+    // A grading frame loads its grader first. Animations start as soon as the submission mounts, and a
+    // grader that is still downloading would begin reading them late. (`loadGrader` is cached.)
+    if (environment.clock === 'virtual') await loadGrader(payload.challengeId);
     // Fake clock installed BEFORE user code executes (spec §6.1).
     const time = installTimeController(win, environment.clock);
     installedTime = time;

@@ -41,6 +41,15 @@ test('the frame-side timeout reports timedOut: true WITH the partial assertions 
   expect(frame.isAlive).toBe(true);
 }, 20_000);
 
+// Animations start when a submission mounts. A grader that is still downloading at that point starts
+// reading them late, by however long the download takes.
+test('the grader is loaded before the submission mounts', async () => {
+  frame = await SandboxFrame.create();
+  await frame.mount(trivialPayload('css-transitions/_load-order-fixture'));
+  const report = await frame.grade('css-transitions/_load-order-fixture', 2000);
+  expect(report.passed).toBe(true);
+}, 20_000);
+
 test('a frame that stops responding hits the host backstop at timeoutMs + 2000 and is marked dead', async () => {
   frame = await SandboxFrame.create();
   await frame.mount(trivialPayload());

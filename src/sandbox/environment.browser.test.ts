@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import {
   applyForcedMediaToStyles,
+  defaultIntersectionRootToFrame,
   enableSimulatedHover,
   patchMatchMedia,
   SIMULATED_HOVER_CLASS,
@@ -99,4 +100,49 @@ test('enableSimulatedHover is idempotent — a second run leaves already-rewritt
   enableSimulatedHover(document);
   el.classList.add(SIMULATED_HOVER_CLASS);
   expect(new DOMMatrix(getComputedStyle(el).transform).f).toBeCloseTo(-2, 1);
+});
+
+/** The grading frame's situation: rendered, but parked outside the top-level viewport. */
+function addOffscreenFrame(): { win: Window & typeof globalThis; target: Element } {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 400px; height: 300px;';
+  document.body.append(frame);
+  fixtures.push(frame);
+  const doc = frame.contentDocument;
+  const win = doc?.defaultView;
+  if (!doc || !win) throw new Error('the frame document is not reachable');
+  const target = doc.createElement('div');
+  target.style.height = '100px';
+  doc.body.append(target);
+  return { win, target };
+}
+
+function firstEntry(
+  win: Window & typeof globalThis,
+  target: Element,
+  options?: IntersectionObserverInit,
+): Promise<IntersectionObserverEntry | undefined> {
+  return new Promise((resolve) => {
+    const observer = new win.IntersectionObserver((entries) => {
+      observer.disconnect();
+      resolve(entries[0]);
+    }, options);
+    observer.observe(target);
+  });
+}
+
+test('an observer with no root sees elements in an off-screen frame once the frame is its default root', async () => {
+  const { win, target } = addOffscreenFrame();
+  expect((await firstEntry(win, target))?.isIntersecting).toBe(false);
+  defaultIntersectionRootToFrame(win);
+  expect((await firstEntry(win, target))?.isIntersecting).toBe(true);
+  expect((await firstEntry(win, target, { root: null, threshold: 1 }))?.intersectionRatio).toBe(1);
+});
+
+test('an observer that names its own root keeps it', async () => {
+  const { win, target } = addOffscreenFrame();
+  defaultIntersectionRootToFrame(win);
+  const observer = new win.IntersectionObserver(() => undefined, { root: target });
+  expect(observer.root).toBe(target);
+  observer.disconnect();
 });
