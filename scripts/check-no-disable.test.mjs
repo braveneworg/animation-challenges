@@ -9,6 +9,9 @@ import { findDisableComments } from './check-no-disable.mjs';
 // Split so this file never literally contains the pattern the gate bans.
 const OXLINT_MARKER = ['ox', 'lint-disable-next-line'].join('');
 const ESLINT_MARKER = ['es', 'lint-disable'].join('');
+const TS_EXPECT_MARKER = ['@ts-expect', '-error'].join('');
+const TS_IGNORE_MARKER = ['@ts-', 'ignore'].join('');
+const TS_NOCHECK_MARKER = ['@ts-', 'nocheck'].join('');
 
 /** Deterministic code-point ordering. `sort` is never called bare — the default comparator is implicit. */
 function byCodePoint(a, b) {
@@ -111,4 +114,18 @@ void test('with no roots given, scans from the repository root', () => {
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+void test('flags comments that switch the type checker off', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nodisable-ts-'));
+  writeFileSync(join(dir, 'expect.ts'), `// ${TS_EXPECT_MARKER} legacy shim\nexport const a = 1;\n`);
+  writeFileSync(join(dir, 'ignore.ts'), `// ${TS_IGNORE_MARKER}\nexport const b = 2;\n`);
+  writeFileSync(join(dir, 'nocheck.ts'), `// ${TS_NOCHECK_MARKER}\nexport const c = 3;\n`);
+
+  const files = findDisableComments([dir])
+    .map((hit) => hit.file.split('/').pop())
+    .sort(byCodePoint);
+
+  assert.deepEqual(files, ['expect.ts', 'ignore.ts', 'nocheck.ts']);
+  rmSync(dir, { recursive: true, force: true });
 });

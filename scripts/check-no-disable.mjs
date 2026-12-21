@@ -4,9 +4,9 @@ import { join } from 'node:path';
 const DEFAULT_ROOTS = ['.'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.git', '.claude', '.superpowers']);
 // Every extension oxlint lints and therefore honours a disable comment in. Keep `.md` out:
-// the approved spec and plan quote both markers in prose.
+// the specs, plans, README and AGENTS.md quote the banned markers in prose.
 const EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts', '.css', '.js', '.jsx', '.mjs', '.cjs', '.html']);
-const PATTERN = /(?:oxlint|eslint)-disable/;
+const PATTERN = /(?:oxlint|eslint)-disable|@ts-(?:expect-error|ignore|nocheck)/;
 
 function walk(dir, files = []) {
   let entries;
@@ -48,9 +48,9 @@ export function findDisableComments(roots = DEFAULT_ROOTS) {
 if (import.meta.filename === process.argv[1]) {
   const hits = findDisableComments();
   if (hits.length > 0) {
-    console.error('Lint disable comments are not permitted in this project:\n');
+    console.error('Comments that switch off the linter or the type checker are not permitted in this project:\n');
     for (const hit of hits) console.error(`  ${hit.file}:${hit.line}  ${hit.text}`);
     process.exit(1);
   }
-  console.log('No lint disable comments found.');
+  console.log('No banned comments found.');
 }
