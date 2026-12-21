@@ -10,7 +10,8 @@ const rootDir = fileURLToPath(new URL('.', import.meta.url));
 // Stems of the sandbox vendor re-export modules (spec §3.4). The import map in sandbox.html points
 // at /src/sandbox/vendor/<stem>.ts, which Vite serves directly in dev; the build rewrites those
 // URLs to the stable hashless chunk names emitted below. Keep this list, the import map, and the
-// vendor directory in sync — src/runner/sandbox-manifest.test.ts fails on drift.
+// vendor directory in sync — src/runner/sandbox-manifest.test.ts fails on drift. A new specifier
+// also belongs in SANDBOX_LAZY_DEPS in vitest.config.ts — scripts/sandbox-deps.test.mjs checks it.
 const SANDBOX_VENDOR_STEMS = ['react', 'react-jsx-runtime', 'react-dom', 'react-dom-client', 'motion', 'motion-react'];
 
 function sandboxImportMapPlugin(): Plugin {
