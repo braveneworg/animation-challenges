@@ -145,5 +145,5 @@ export const challenge: Challenge = {
     'Faces: `backface-visibility: hidden` on `.face`, and `.back` also gets a permanent `transform: rotateY(180deg)`.',
   ],
   series: { id: 'card-flip', label: 'Card flip' },
-  relatedIds: ['css-transitions/hover-lift'],
+  relatedIds: ['css-transitions/hover-lift', 'tailwind-basics/card-flip', 'motion-react-basics/card-flip'],
 };

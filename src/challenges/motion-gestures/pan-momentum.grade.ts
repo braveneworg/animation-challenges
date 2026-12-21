@@ -1,3 +1,4 @@
+import { springOffset } from '@/sandbox/damped-spring';
 import type { GradeContext } from '@/sandbox/grade-context';
 import { pressPointer } from '@/sandbox/pointer';
 import { syncedFrames } from '@/sandbox/synced-frames';
@@ -7,18 +8,7 @@ const REST_EPSILON_PX = 0.5;
 /** motion hands a pointer position over in the next frame, so the tray may be one move behind. */
 const FOLLOW_FRAMES = 2;
 
-const STIFFNESS = 300;
-const DAMPING = 30;
-/**
- * How far a spring with a mass of 1 is from its target after `seconds`. It starts `offset` away from
- * the target, with a speed of `velocity` in pixels per second.
- */
-function springOffset(offset: number, velocity: number, seconds: number): number {
-  const decay = DAMPING / 2;
-  const frequency = Math.sqrt(STIFFNESS - decay ** 2);
-  const swing = (velocity + decay * offset) / frequency;
-  return Math.exp(-decay * seconds) * (offset * Math.cos(frequency * seconds) + swing * Math.sin(frequency * seconds));
-}
+const SPRING = { stiffness: 300, damping: 30 };
 
 interface Pan {
   name: string;
@@ -112,7 +102,10 @@ export async function grade(ctx: GradeContext): Promise<void> {
       frame += 1;
       // The glide may start two frames late, and with any speed between 0 and that of the pointer.
       const allowed = [0, pan.pxPerFrame * 60].flatMap((velocity) =>
-        [0, 1, 2].map((late) => pan.rest + springOffset(released - pan.rest, velocity, Math.max(0, frame - late) / 60)),
+        [0, 1, 2].map(
+          (late) =>
+            pan.rest + springOffset(SPRING, { offset: released - pan.rest, velocity }, Math.max(0, frame - late) / 60),
+        ),
       );
       const miss = Math.max(Math.min(...allowed) - position(), position() - Math.max(...allowed));
       largestMiss = Math.max(largestMiss, miss);
