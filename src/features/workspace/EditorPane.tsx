@@ -94,7 +94,14 @@ export function EditorPane({
             <Button type="button" variant="outline" size="sm" onClick={onRun} disabled={running}>
               Run
             </Button>
-            <Button type="button" size="sm" onClick={onSubmit} disabled={running}>
+            {/* Not `disabled`: the browser takes the keyboard focus away from a disabled button. */}
+            <Button
+              type="button"
+              size="sm"
+              onClick={running ? undefined : onSubmit}
+              aria-disabled={running}
+              className="aria-disabled:cursor-default aria-disabled:opacity-50"
+            >
               {running ? 'Grading…' : submitLabel}
             </Button>
           </div>

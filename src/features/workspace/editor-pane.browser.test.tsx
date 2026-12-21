@@ -53,7 +53,7 @@ describe('EditorPane', () => {
     expect(selected).toBe('styles.css');
   });
 
-  it('Run and Submit fire immediately; Submit is disabled while running', () => {
+  it('Run and Submit fire immediately', () => {
     const { calls } = renderPane();
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -61,10 +61,12 @@ describe('EditorPane', () => {
     expect(calls.submit).toBe(1);
   });
 
-  it('disables Run and Submit while running', () => {
-    renderPane({ running: true });
+  it('makes Run and Submit unavailable while running', () => {
+    const { calls } = renderPane({ running: true });
     const submit = screen.getByRole('button', { name: /submit|grading/i });
-    expect(submit.hasAttribute('disabled')).toBe(true);
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(submit);
+    expect(calls.submit).toBe(0);
     expect(screen.getByRole('button', { name: 'Run' }).hasAttribute('disabled')).toBe(true);
   });
 
