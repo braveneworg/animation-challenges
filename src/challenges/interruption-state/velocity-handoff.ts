@@ -42,12 +42,12 @@ export const challenge: Challenge = {
     'ticket that was held still before the release has no velocity, however fast it moved earlier.',
   ].join('\n'),
   goals: [
-    'On release, the spring starts with the velocity of the ticket: released 120px from home at 1200px per second, it glides about 27px further before it turns.',
+    'On release, the spring starts with the velocity of the ticket: released 120px from home at 1200px per second, it glides about 27px further before it turns, at 60 frames per second.',
     'It works in both directions: thrown towards home, it gets there sooner.',
     'Held still for 250ms before the release, it starts from rest.',
-    'The spring itself stays as it is: a stiffness of 80 and a damping of 10.',
+    'The spring itself stays as it is: a stiffness of 80, a damping of 10, and one step per frame.',
     'It rests at exactly 0, and then the frame loop stops.',
-    'You can still catch the ticket on its way, and it stays under the pointer.',
+    'You can still catch the ticket on its way, and it stays under the pointer. Let go without moving, and it starts from rest.',
   ],
   starter: {
     'index.ts': [
@@ -208,8 +208,8 @@ export const challenge: Challenge = {
     '### The series',
     '',
     'In `raf-tweening/drag-dismiss` the speed answers a question: stay or go? Here it is part of the movement. A finished component',
-    'uses it for both. That is what motion does in `motion-gestures/drag-dismiss`: its spring home also starts with the speed',
-    'of the pointer.',
+    'uses it for both. motion measures it for you in `motion-gestures/drag-dismiss`, but there it only answers the question: with',
+    '`dragSnapToOrigin`, the way home starts from rest.',
     '',
     '### The pitfall',
     '',

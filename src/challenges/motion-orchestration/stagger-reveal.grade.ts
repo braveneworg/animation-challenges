@@ -50,7 +50,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
 
   const code = withoutComments(ctx.source('App.tsx'));
   const itemTag = /<(?:motion|m)\.li\b[\s\S]*?>\s*\{/.exec(code)?.[0] ?? '';
-  ctx.expect(!/\bdelay\b/.test(code) && !/\b(?:initial|animate)=/.test(itemTag), {
+  // Only a `delay` key counts: a constant may have that name.
+  ctx.expect(!/[{,]\s*delay\s*[:,}]/.test(code) && !/\b(?:initial|animate)=/.test(itemTag), {
     message: 'The list decides: the items have no `initial`, `animate` or `delay` of their own',
     hint: 'Give the items only `variants`. `initial="hidden"` and `animate="shown"` belong to the list.',
   });

@@ -1,6 +1,7 @@
 import { countFrameRequests } from '@/sandbox/frame-requests';
 import type { GradeContext } from '@/sandbox/grade-context';
 import { forEachStep } from '@/sandbox/grader-utils';
+import type { PressedPointer } from '@/sandbox/pointer';
 import { dragSideways, type DragLeg } from '@/sandbox/sideways-drag';
 
 const STIFFNESS = 80;
@@ -60,6 +61,33 @@ const THROWS: readonly Throw[] = [
   },
 ];
 
+interface Catch extends Throw {
+  /** From the throw to the catch. */
+  afterFrames: number;
+  holdFrames: number;
+}
+const CATCHES: readonly Catch[] = [
+  {
+    name: 'Caught on its way home and held still for 250ms',
+    legs: [{ pxPerFrame: 20, frames: 6 }],
+    afterFrames: 16,
+    holdFrames: 15,
+    velocity: 0,
+    hint: 'Set `velocity` on every release, also to 0. Otherwise the spring goes on with the velocity it had before the catch.',
+  },
+  {
+    name: 'Caught just after a throw, and released at once without moving',
+    legs: [
+      { pxPerFrame: 5, frames: 30 },
+      { pxPerFrame: -15, frames: 5 },
+    ],
+    afterFrames: 3,
+    holdFrames: 2,
+    velocity: 0,
+    hint: 'Forget the old positions in `pointerdown`. They belong to the drag before.',
+  },
+];
+
 /**
  * Grades `interruption-state/velocity-handoff`: after each release, the ticket has to move like the
  * spring in the starter when that begins with the velocity of the pointer.
@@ -70,8 +98,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const place = (): number => ctx.matrix(ticket).e;
   const step = (): Promise<void> => ctx.time.stepFrames(1);
 
-  const release = async ({ name, legs, velocity, hint }: Throw): Promise<void> => {
-    const pointer = await dragSideways(ticket, legs, step);
+  const release = async (pointer: PressedPointer, { name, velocity, hint }: Omit<Throw, 'legs'>): Promise<void> => {
     const offset = place();
     const requests = countFrameRequests(window);
     pointer.release();
@@ -107,7 +134,17 @@ export async function grade(ctx: GradeContext): Promise<void> {
       expected: '0px, no frame requests',
     });
   };
-  await THROWS.reduce((previous, thrown) => previous.then(() => release(thrown)), Promise.resolve());
+  await THROWS.reduce(
+    (previous, thrown) => previous.then(async () => release(await dragSideways(ticket, thrown.legs, step), thrown)),
+    Promise.resolve(),
+  );
+
+  const catchAndRelease = async ({ legs, afterFrames, holdFrames, ...expected }: Catch): Promise<void> => {
+    (await dragSideways(ticket, legs, step)).release();
+    await ctx.time.stepFrames(afterFrames);
+    await release(await dragSideways(ticket, [{ pxPerFrame: 0, frames: holdFrames }], step), expected);
+  };
+  await CATCHES.reduce((previous, caught) => previous.then(() => catchAndRelease(caught)), Promise.resolve());
 
   const first = await dragSideways(ticket, [{ pxPerFrame: 10, frames: 10 }], step);
   first.release();

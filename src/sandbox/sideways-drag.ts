@@ -1,9 +1,11 @@
 import { pressPointer, type PressedPointer } from '@/sandbox/pointer';
 import { forEachStep } from '@/sandbox/sequence';
 
-/** One part of a drag, at a constant speed. A speed of 0 holds the pointer still, without any event. */
+/** One part of a drag, at a constant speed. Without any speed the pointer is still, and sends no event. */
 export interface DragLeg {
   pxPerFrame: number;
+  /** For an element that must ignore vertical movement: how far the pointer also moves down. */
+  downPerFrame?: number;
   frames: number;
 }
 
@@ -21,15 +23,17 @@ export async function dragSideways(
   onFrame?: (distance: number) => void,
 ): Promise<PressedPointer> {
   const pointer = pressPointer(el);
-  const speeds = legs.flatMap(({ pxPerFrame, frames }) => Array.from({ length: frames }, () => pxPerFrame));
+  const moves = legs.flatMap((leg) => Array.from({ length: leg.frames }, () => leg));
   let distance = 0;
-  await forEachStep(speeds.length, async (index) => {
+  let down = 0;
+  await forEachStep(moves.length, async (index) => {
     await step();
     onFrame?.(distance);
-    const speed = speeds[index] ?? 0;
-    if (speed === 0) return;
-    distance += speed;
-    pointer.moveTo(distance, 0);
+    const { pxPerFrame = 0, downPerFrame = 0 } = moves[index] ?? {};
+    if (pxPerFrame === 0 && downPerFrame === 0) return;
+    distance += pxPerFrame;
+    down += downPerFrame;
+    pointer.moveTo(distance, down);
   });
   return pointer;
 }

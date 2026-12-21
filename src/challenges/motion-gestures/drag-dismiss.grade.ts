@@ -19,8 +19,8 @@ interface Drag {
 /** One pixel per frame is 60px per second. */
 const HOME_DRAGS: readonly Drag[] = [
   {
-    name: 'a slow drag of 111px to the right',
-    legs: [{ pxPerFrame: 3, frames: 37 }],
+    name: 'a slow drag of 111px to the right and 37px down',
+    legs: [{ pxPerFrame: 3, downPerFrame: 1, frames: 37 }],
     why: 'It is less than 120px, at 180px per second.',
   },
   {
@@ -91,11 +91,20 @@ export async function grade(ctx: GradeContext): Promise<void> {
     return released;
   };
 
-  const goesHome = async (frames: ReturnType<typeof syncedFrames>, drag: Drag): Promise<void> => {
-    const released = await throwTicket(frames, drag);
+  const freshPage = async (): Promise<ReturnType<typeof syncedFrames>> => {
+    await ctx.setReducedMotion(false);
+    const frames = syncedFrames(ctx.time, () => ctx.animations());
+    await frames.play(2);
+    return frames;
+  };
+
+  let home = syncedFrames(ctx.time, () => ctx.animations());
+  await home.play(2);
+  const goesHome = async (drag: Drag): Promise<void> => {
+    const released = await throwTicket(home, drag);
     let last = released;
     let largestStep = 0;
-    await frames.play(HOME_FRAMES, () => {
+    await home.play(HOME_FRAMES, () => {
       if (ctx.query('.ticket') === null) return;
       largestStep = Math.max(largestStep, Math.abs(place() - last));
       last = place();
@@ -107,16 +116,14 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: isGone ? 'it was dismissed' : `it is at ${last.toFixed(1)}px, with a step of ${largestStep.toFixed(0)}px`,
       expected: '0px',
     });
+    // The next drag needs a ticket, also after a wrong dismissal.
+    if (isGone) home = await freshPage();
   };
-  const home = syncedFrames(ctx.time, () => ctx.animations());
-  await home.play(2);
-  await HOME_DRAGS.reduce((previous, drag) => previous.then(() => goesHome(home, drag)), Promise.resolve());
+  await HOME_DRAGS.reduce((previous, drag) => previous.then(() => goesHome(drag)), Promise.resolve());
 
   const isDismissedAfter = async (drag: Drag): Promise<void> => {
     // A new page for every drag, because the ticket is gone after each of them.
-    await ctx.setReducedMotion(false);
-    const frames = syncedFrames(ctx.time, () => ctx.animations());
-    await frames.play(2);
+    const frames = await freshPage();
     const from = await throwTicket(frames, drag);
     const flight: number[] = [];
     const fade: number[] = [];

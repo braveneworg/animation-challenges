@@ -57,7 +57,7 @@ const DISMISS_DRAGS: readonly Drag[] = [
   },
 ];
 
-/** Grades `raf-tweening/drag-dismiss` with six drags of known distance and speed, and one that catches the ticket. */
+/** Grades `raf-tweening/drag-dismiss` with six drags of known distance and speed, and two that catch the ticket. */
 export async function grade(ctx: GradeContext): Promise<void> {
   const ticket = (): Element => {
     const el = ctx.query('.ticket');
@@ -123,20 +123,43 @@ export async function grade(ctx: GradeContext): Promise<void> {
     [
       { pxPerFrame: 0, frames: 4 },
       { pxPerFrame: -2, frames: 10 },
+      // To 118px from the press, but more than 120px from home.
+      { pxPerFrame: 3, frames: 46 },
     ],
     step,
     (distance) => {
       largestLag = Math.max(largestLag, Math.abs(place() - caught - distance));
     },
   );
-  ctx.expect(caught > 1 && largestLag <= 2.1, {
+  ctx.expect(caught > 3 && largestLag <= 3.1, {
     message: 'Caught on its way home, the ticket stays under the pointer',
     hint: 'Call `cancelAnimationFrame` in `pointerdown`, with the id of the frame that is waiting.',
-    actual: caught > 1 ? `up to ${largestLag.toFixed(0)}px away from it` : 'it was home at once',
-    expected: 'at most 2px',
+    actual: caught > 3 ? `up to ${largestLag.toFixed(0)}px away from it` : 'it was home at once',
+    expected: 'at most 3px',
   });
+  const carriedTo = place();
   second.release();
   await sample(HOME_FRAMES);
+  ctx.expect(ticket().classList.contains('dismissed'), {
+    message: 'Caught on its way home, and slowly carried more than 120px from home, the ticket is dismissed',
+    hint: 'Compare 120 with `x`, the place of the ticket, and not with the distance since the press.',
+    actual: `released at ${carriedTo.toFixed(0)}px, it went home`,
+    expected: 'dismissed',
+  });
+
+  await ctx.setReducedMotion(false);
+  const flick = await dragSideways(ticket(), [{ pxPerFrame: -20, frames: 9 }], step);
+  flick.release();
+  await sample(3);
+  const tap = await dragSideways(ticket(), [{ pxPerFrame: 0, frames: 2 }], step);
+  tap.release();
+  await sample(HOME_FRAMES);
+  ctx.expect(!ticket().classList.contains('dismissed') && !isHidden(), {
+    message: 'Tapped on its way home from the left, without moving the pointer, the ticket still goes home',
+    hint: 'Forget the old positions in `pointerdown`. The way home is not a movement of the pointer.',
+    actual: 'it was dismissed',
+    expected: 'it goes home',
+  });
 
   const isDismissedAfter = async ({ name, legs, why }: Drag): Promise<void> => {
     // A new page for every drag, because the ticket is gone after each of them.
