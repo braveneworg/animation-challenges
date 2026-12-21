@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
-import { attemptSchema, profileSchema, progressRecordShape } from '@/data/records';
+import { attemptSchema, profileSchema } from '@/data/records';
+import { parseWireProgress } from '@/data/wire-records';
 
 import { buildSeedDatabase, DEMO_CHALLENGE_ID } from './seed-core.ts';
-
-const wireProgressSchema = z.strictObject(progressRecordShape);
 
 describe('buildSeedDatabase (default)', () => {
   it('writes empty progress, attempts, and notes with a valid Faker profile', () => {
@@ -44,11 +42,8 @@ describe('buildSeedDatabase (--demo)', () => {
     }
   });
 
-  it('uses the wire id encoding JSON Server needs', () => {
-    expect(db.progress).toHaveLength(1);
-    const record = db.progress[0];
-    expect(record?.id).toBe('css-transitions__hover-lift');
-    expect(record?.challengeId).toBe(DEMO_CHALLENGE_ID);
-    expect(wireProgressSchema.safeParse(record).success).toBe(true);
+  it('adds one progress record that the app can read', () => {
+    const parsed = parseWireProgress(db.progress);
+    expect(parsed.success && parsed.data.map(({ challengeId }) => challengeId)).toEqual([DEMO_CHALLENGE_ID]);
   });
 });

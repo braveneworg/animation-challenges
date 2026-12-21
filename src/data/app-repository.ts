@@ -1,4 +1,5 @@
-import { HttpProgressRepository, type FetchLike } from '@/data/http-repository';
+import { HttpProgressRepository } from '@/data/http-repository';
+import type { FetchLike } from '@/data/json-client';
 import { LocalProgressRepository } from '@/data/local-repository';
 import { MirroredProgressRepository } from '@/data/mirrored-repository';
 import { createBrowserStorage, type KeyValueStorage } from '@/data/storage';

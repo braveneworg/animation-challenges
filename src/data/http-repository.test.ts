@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  fromResourceId,
-  HttpProgressRepository,
-  HttpRepositoryError,
-  toResourceId,
-  type FetchLike,
-} from '@/data/http-repository';
+import { HttpProgressRepository } from '@/data/http-repository';
+import { HttpRepositoryError, type FetchLike } from '@/data/json-client';
 import type { Attempt, Note, ProgressRecord } from '@/data/records';
 
 const T0 = '2026-08-01T10:00:00.000Z';
@@ -22,7 +17,9 @@ const record: ProgressRecord = {
   updatedAt: T0,
 };
 
-const wireRecord = { ...record, id: 'css-transitions__hover-lift' };
+/** As JSON Server stores it: under an id that it made up. */
+const wireRecord = { ...record, id: 'XuCX1MNtBRs' };
+const QUERY = '?challengeId=css-transitions%2Fhover-lift';
 
 interface RecordedCall {
   url: string;
@@ -60,15 +57,8 @@ async function expectHttpError(promise: Promise<unknown>): Promise<HttpRepositor
   throw new Error('expected the promise to reject');
 }
 
-describe('resource id encoding', () => {
-  it('round-trips the single slash through double underscore', () => {
-    expect(toResourceId('css-transitions/hover-lift')).toBe('css-transitions__hover-lift');
-    expect(fromResourceId('css-transitions__hover-lift')).toBe('css-transitions/hover-lift');
-  });
-});
-
 describe('HttpProgressRepository', () => {
-  it('lists progress, normalizing wire ids back to challenge ids', async () => {
+  it('lists progress under the challenge ids, whatever ids the server uses', async () => {
     const { fetchFn, calls } = makeFakeFetch([{ status: 200, jsonBody: [wireRecord] }]);
     const repo = new HttpProgressRepository('http://localhost:3001/', fetchFn);
     expect(await repo.listProgress()).toEqual([record]);
@@ -82,11 +72,11 @@ describe('HttpProgressRepository', () => {
     expect(error.message).toContain('status');
   });
 
-  it('rejects a wire record whose id does not decode to its challengeId', async () => {
-    const { fetchFn } = makeFakeFetch([{ status: 200, jsonBody: [{ ...wireRecord, id: 'other__challenge' }] }]);
-    const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
-    const error = await expectHttpError(repo.listProgress());
-    expect(error.message).toContain('decode');
+  it('takes the newest record when the server has several for one challenge', async () => {
+    const newer = { ...wireRecord, id: 'other', status: 'solved', updatedAt: '2026-08-02T10:00:00.000Z' };
+    const { fetchFn } = makeFakeFetch([{ status: 200, jsonBody: [wireRecord, newer, { ...wireRecord, id: 'third' }] }]);
+    const progress = await new HttpProgressRepository('http://localhost:3001', fetchFn).listProgress();
+    expect(progress).toEqual([{ ...newer, id: record.id }]);
   });
 
   it('throws HttpRepositoryError with the status on a non-ok response', async () => {
@@ -96,26 +86,44 @@ describe('HttpProgressRepository', () => {
     expect(error.status).toBe(500);
   });
 
-  it('upserts with PUT to the encoded resource path', async () => {
-    const { fetchFn, calls } = makeFakeFetch([{ status: 200, jsonBody: wireRecord }]);
+  it('replaces every record that the server has for the challenge', async () => {
+    const { fetchFn, calls } = makeFakeFetch([
+      { status: 200, jsonBody: [wireRecord, { ...wireRecord, id: 'other' }] },
+      { status: 200, jsonBody: wireRecord },
+      { status: 200, jsonBody: wireRecord },
+    ]);
     const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
     expect(await repo.upsertProgress(record)).toEqual(record);
-    expect(calls[0]).toEqual({
-      url: 'http://localhost:3001/progress/css-transitions__hover-lift',
-      method: 'PUT',
-      body: JSON.stringify(wireRecord),
-    });
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      `GET http://localhost:3001/progress${QUERY}`,
+      'PUT http://localhost:3001/progress/XuCX1MNtBRs',
+      'PUT http://localhost:3001/progress/other',
+    ]);
+    expect(calls[1]?.body).toBe(JSON.stringify(record));
   });
 
-  it('falls back to POST when PUT reports 404 (first write of a record)', async () => {
+  it('adds a record when the server has none for the challenge', async () => {
     const { fetchFn, calls } = makeFakeFetch([
-      { status: 404, jsonBody: {} },
+      { status: 200, jsonBody: [] },
       { status: 201, jsonBody: wireRecord },
     ]);
     const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
     expect(await repo.upsertProgress(record)).toEqual(record);
-    expect(calls.map((call) => call.method)).toEqual(['PUT', 'POST']);
-    expect(calls[1]?.url).toBe('http://localhost:3001/progress');
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      `GET http://localhost:3001/progress${QUERY}`,
+      'POST http://localhost:3001/progress',
+    ]);
+  });
+
+  it('still saves after an earlier save of the same challenge failed', async () => {
+    const { fetchFn } = makeFakeFetch([
+      { status: 500, jsonBody: {} },
+      { status: 200, jsonBody: [] },
+      { status: 201, jsonBody: wireRecord },
+    ]);
+    const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
+    const [first, second] = await Promise.allSettled([repo.upsertProgress(record), repo.upsertProgress(record)]);
+    expect([first.status, second.status]).toEqual(['rejected', 'fulfilled']);
   });
 
   it('filters attempts by challengeId via query string', async () => {
@@ -133,7 +141,7 @@ describe('HttpProgressRepository', () => {
     expect(calls[0]?.url).toBe('http://localhost:3001/attempts?challengeId=a%2Fb');
   });
 
-  it('adds attempts via POST', async () => {
+  it('adds attempts via POST, with their own id in a field that the server keeps', async () => {
     const attempt: Attempt = {
       id: 'id-1',
       challengeId: 'a/b',
@@ -147,18 +155,32 @@ describe('HttpProgressRepository', () => {
     expect(await repo.addAttempt(attempt)).toEqual(attempt);
     expect(calls[0]?.method).toBe('POST');
     expect(calls[0]?.url).toBe('http://localhost:3001/attempts');
+    expect(calls[0]?.body).toContain('"attemptId":"id-1"');
   });
 
-  it('returns null for a missing note and normalizes an existing one', async () => {
+  it('lists an attempt once under its own id, and one without such an id under that of the server', async () => {
+    const attempt = { challengeId: 'a/b', createdAt: T0, passed: true, failures: [], durationMs: 5 };
+    const sent = { ...attempt, id: 'server-1', attemptId: 'id-1' };
+    const { fetchFn } = makeFakeFetch([
+      { status: 200, jsonBody: [sent, { ...sent, id: 'server-2' }, { ...attempt, id: 'sample' }] },
+    ]);
+    const attempts = await new HttpProgressRepository('http://localhost:3001', fetchFn).listAllAttempts();
+    expect(attempts).toEqual([
+      { ...attempt, id: 'id-1' },
+      { ...attempt, id: 'sample' },
+    ]);
+  });
+
+  it('returns null for a missing note, and an existing one under its challenge id', async () => {
     const note: Note = { id: 'a/b', challengeId: 'a/b', body: 'text', updatedAt: T0 };
-    const wireNote = { ...note, id: 'a__b' };
-    const missing = makeFakeFetch([{ status: 404, jsonBody: {} }]);
-    const repo = new HttpProgressRepository('http://localhost:3001', missing.fetchFn);
+    const { fetchFn, calls } = makeFakeFetch([
+      { status: 200, jsonBody: [] },
+      { status: 200, jsonBody: [{ ...note, id: 'server-1' }] },
+    ]);
+    const repo = new HttpProgressRepository('http://localhost:3001', fetchFn);
     expect(await repo.getNote('a/b')).toBeNull();
-    const found = makeFakeFetch([{ status: 200, jsonBody: wireNote }]);
-    const repo2 = new HttpProgressRepository('http://localhost:3001', found.fetchFn);
-    expect(await repo2.getNote('a/b')).toEqual(note);
-    expect(found.calls[0]?.url).toBe('http://localhost:3001/notes/a__b');
+    expect(await repo.getNote('a/b')).toEqual(note);
+    expect(calls[0]?.url).toBe('http://localhost:3001/notes?challengeId=a%2Fb');
   });
 
   it('reads and writes the singular profile resource', async () => {
@@ -187,7 +209,7 @@ describe('HttpProgressRepository', () => {
     ]);
     await new HttpProgressRepository('http://api', fetchFn).clearAll();
     expect(calls.filter(({ method }) => method === 'DELETE').map(({ url }) => url)).toEqual([
-      'http://api/progress/css-transitions__hover-lift',
+      'http://api/progress/XuCX1MNtBRs',
       'http://api/attempts/a%201',
       'http://api/attempts/a2',
     ]);

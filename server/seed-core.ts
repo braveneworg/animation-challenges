@@ -16,11 +16,6 @@ export interface SeedDatabase {
 
 export const DEMO_CHALLENGE_ID = 'css-transitions/hover-lift';
 
-/** Must mirror toResourceId in src/data/http-repository.ts (value imports from src/ would break plain-node execution). */
-function toServerResourceId(challengeId: string): string {
-  return challengeId.replace('/', '__');
-}
-
 /**
  * Spec §7.5: the default database is a demo profile plus EMPTY progress — fake solves
  * would corrupt the one thing the app exists to measure. Demo mode adds sample attempt
@@ -57,7 +52,7 @@ export function buildSeedDatabase(options: SeedOptions): SeedDatabase {
 
   const progress: ProgressRecord[] = [
     {
-      id: toServerResourceId(DEMO_CHALLENGE_ID),
+      id: 'demo-progress',
       challengeId: DEMO_CHALLENGE_ID,
       status: 'attempted',
       solveQuality: null,
