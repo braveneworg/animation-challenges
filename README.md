@@ -61,6 +61,9 @@ If one of the two stops, the other stops as well.
 > ignores its `--host` option. While `pnpm dev` or `pnpm server` runs, others on your
 > network can read and change your saved progress.
 
+The server does not notice changes that something else makes to `server/db.json`, and
+overwrites them. Stop it before you edit that file or seed the database.
+
 Seeding the mirror database:
 
 ```bash
