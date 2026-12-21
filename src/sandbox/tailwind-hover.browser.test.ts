@@ -51,7 +51,7 @@ function findCompiledHoverRule(utilityClass: string): CSSStyleRule | null {
   return match;
 }
 
-// Regression pin for the bug fixed in grade-context.ts's `hover()`/`unhover()`: adding or removing
+// Regression pin for the bug fixed in grade-interactions.ts's `hover()`/`unhover()`: adding or removing
 // the `.__ac-hover` marker class is itself a DOM mutation that @tailwindcss/browser's own
 // MutationObserver reacts to. It rescans the document for utility candidates and — the FIRST time
 // any given class string appears anywhere on the page — reassigns the compiled <style>'s
@@ -77,7 +77,7 @@ test('ctx.hover keeps a Tailwind-compiled hover: rule rewritten across the recom
   el.className = 'tw-hover-probe hover:opacity-0';
   container.append(el);
 
-  // Mirrors the harness's own ordering (src/sandbox/harness.ts `mount()`): wait for the compile pass
+  // Mirrors the harness's own ordering (src/sandbox/mounted-stage.ts `mount()`): wait for the compile pass
   // that covers this markup, THEN apply the hover-selector rewrite.
   await waitForTailwind(document, nextFrame);
   enableSimulatedHover(document);

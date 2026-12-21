@@ -1,4 +1,4 @@
-import type { SyncResult } from '@/data/mirrored-repository';
+import type { SyncResult } from '@/data/sync-with-remote';
 
 export interface SyncTriggerRepository {
   sync(): Promise<SyncResult>;

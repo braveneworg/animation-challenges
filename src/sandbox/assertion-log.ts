@@ -20,8 +20,9 @@ export class AssertionLog {
     return ok;
   }
 
+  /** A copy: a report must not change after it was judged, even if a grader left a promise running. */
   get records(): readonly AssertionRecord[] {
-    return this.#records;
+    return [...this.#records];
   }
 
   get allPassed(): boolean {

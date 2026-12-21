@@ -12,6 +12,14 @@ test('accumulates outcomes without throwing and reports allPassed', () => {
   expect(log.records[1]).toEqual({ ok: false, message: 'second', hint: 'h2', actual: '3', expected: '4' });
 });
 
+test('keeps a list of records that was read before a late assertion as it was', () => {
+  const log = new AssertionLog();
+  log.record(true, { message: 'in time', hint: 'h' });
+  const judged = log.records;
+  log.record(false, { message: 'late', hint: 'h' });
+  expect(judged.map(({ message }) => message)).toEqual(['in time']);
+});
+
 test('an empty log counts as all-passed (the harness separately requires at least one assertion)', () => {
   expect(new AssertionLog().allPassed).toBe(true);
 });
