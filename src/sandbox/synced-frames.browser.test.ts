@@ -102,3 +102,58 @@ test('leaves cancelled animations cancelled, and endless ones running', async ()
   expect(gone.playState).toBe('idle');
   expect(opacityOf(endless)).toBeCloseTo((9 * FRAME_MS) / 100 - 1, 3);
 });
+
+test('lets the submission read and change the speed as if nothing were held', async () => {
+  const frames = start();
+  const el = box();
+  const animation = el.animate({ opacity: [0, 1] }, { duration: 1000, fill: 'both' });
+  await frames.play(6);
+  expect(animation.playbackRate).toBe(1);
+  animation.playbackRate *= 2;
+  await frames.play(6);
+  expect(opacityOf(el)).toBeCloseTo((18 * FRAME_MS) / 1000, 4);
+  animation.reverse();
+  expect(animation.playbackRate).toBe(-2);
+  await frames.play(3);
+  expect(opacityOf(el)).toBeCloseTo((12 * FRAME_MS) / 1000, 4);
+  animation.updatePlaybackRate(0);
+  await frames.play(3);
+  expect(opacityOf(el)).toBeCloseTo((12 * FRAME_MS) / 1000, 4);
+});
+
+test('a finished animation that is played again starts from 0, however long that took', async () => {
+  const frames = start();
+  const el = box();
+  const animation = el.animate({ opacity: [0, 1] }, { duration: 100, fill: 'both' });
+  await frames.play(8);
+  animation.play();
+  await wait(60);
+  await frames.play(1);
+  expect(opacityOf(el)).toBeCloseTo(FRAME_MS / 100, 3);
+});
+
+test('finish, cancel and a new time set by the submission take effect', async () => {
+  const frames = start();
+  const [first, second, third] = [box(), box(), box()];
+  const keyframes = { opacity: [0, 1] };
+  const timing = { duration: 1000, fill: 'both' } as const;
+  const [finished, cancelled, moved] = [first, second, third].map((el) => el.animate(keyframes, timing));
+  await frames.play(2);
+  finished?.finish();
+  cancelled?.cancel();
+  if (moved) moved.currentTime = 500;
+  await wait(40);
+  await frames.play(1);
+  expect(opacityOf(first)).toBe(1);
+  expect(cancelled?.playState).toBe('idle');
+  expect(opacityOf(third)).toBeCloseTo((500 + FRAME_MS) / 1000, 4);
+});
+
+test('an animation reversed before the first frame runs back from its end', async () => {
+  const frames = start();
+  const el = box();
+  el.animate({ opacity: [0, 1] }, { duration: 1000, fill: 'both' }).reverse();
+  await wait(40);
+  await frames.play(6);
+  expect(opacityOf(el)).toBeCloseTo(1 - (6 * FRAME_MS) / 1000, 4);
+});

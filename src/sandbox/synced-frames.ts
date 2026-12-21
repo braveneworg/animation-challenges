@@ -1,3 +1,4 @@
+import { holdAnimation, type HeldAnimation } from '@/sandbox/held-animation';
 import { forEachStep } from '@/sandbox/sequence';
 import type { TimeController } from '@/sandbox/time-controller';
 
@@ -8,15 +9,6 @@ export interface SyncedFrames {
   play(count: number, onFrame?: () => void | Promise<void>): Promise<void>;
 }
 
-/** Ends the animation, and waits until everything that listens for the end has been told. */
-async function finish(animation: Animation): Promise<void> {
-  const ended = new Promise<void>((resolve) => {
-    for (const type of ['finish', 'cancel']) animation.addEventListener(type, () => resolve(), { once: true });
-  });
-  animation.finish();
-  await ended;
-}
-
 /**
  * Steps frames like `TimeController.stepFrames`, and moves the document's animations by the same time.
  *
@@ -24,45 +16,25 @@ async function finish(animation: Animation): Promise<void> {
  * in real time. That is fine for code that uses one of the two, but motion uses both in a single
  * call: the browser animates `opacity`, and a frame loop animates `x`. Only a shared clock shows
  * whether they run together.
- *
- * An animation is held by giving it a playback rate of 0 and remembering its own. It still counts as
- * running, so a pause made by the submission stays visible, and a rate that the submission sets later
- * is picked up in the next frame.
  */
 export function syncedFrames(time: TimeController, animations: () => readonly Animation[]): SyncedFrames {
-  const rates = new Map<Animation, number>();
-
-  const adopt = (): void => {
+  const held = new Map<Animation, HeldAnimation>();
+  const holdNew = (): void => {
     for (const animation of animations()) {
-      if (animation.timeline !== document.timeline) continue;
-      const isNew = !rates.has(animation);
-      if (isNew && animation.playState !== 'paused') animation.currentTime = 0;
-      if (animation.playbackRate === 0 || animation.playState === 'finished') continue;
-      rates.set(animation, animation.playbackRate);
-      animation.playbackRate = 0;
+      if (animation.timeline === document.timeline && !held.has(animation)) {
+        held.set(animation, holdAnimation(animation));
+      }
     }
-  };
-
-  const advance = async (animation: Animation, rate: number): Promise<void> => {
-    if (animation.playState !== 'running') return;
-    const next = Number(animation.currentTime) + FRAME_MS * rate;
-    const end = Number(animation.effect?.getComputedTiming().endTime);
-    if (rate > 0 ? next < end : next > 0) {
-      animation.currentTime = next;
-      return;
-    }
-    animation.playbackRate = rate;
-    await finish(animation);
   };
 
   return {
     play: (count, onFrame) =>
       forEachStep(count, async () => {
-        adopt();
-        const running = [...rates];
+        holdNew();
+        const running = [...held.values()];
         await time.stepFrames(1);
-        await Promise.all(running.map(([animation, rate]) => advance(animation, rate)));
-        adopt();
+        await Promise.all(running.map((animation) => animation.advance(FRAME_MS)));
+        holdNew();
         await onFrame?.();
       }),
   };
