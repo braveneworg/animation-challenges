@@ -1,3 +1,4 @@
+import { persistentFramesFor } from '@/sandbox/persistent-frames';
 import { forEachStep } from '@/sandbox/sequence';
 
 /** One virtual frame. Exact division — stepped time accumulates no rounding drift. */
@@ -85,6 +86,7 @@ export function installTimeController(
   win: Window & typeof globalThis,
   mode: 'virtual' | 'real',
 ): InstalledTimeController {
+  const persistentFrames = persistentFramesFor(win);
   const nativeRaf = win.requestAnimationFrame.bind(win);
   const nativeCancelRaf = win.cancelAnimationFrame.bind(win);
   const nativeSetTimeout = win.setTimeout.bind(win);
@@ -108,6 +110,7 @@ export function installTimeController(
   let baselineFlushed = false;
 
   if (mode === 'virtual') {
+    persistentFrames.driveWith(clock);
     win.requestAnimationFrame = (callback: FrameRequestCallback): number => clock.request(callback);
     win.cancelAnimationFrame = (handle: number): void => {
       clock.cancel(handle);
@@ -177,6 +180,7 @@ export function installTimeController(
 
   const uninstall = (): void => {
     if (mode !== 'virtual') return;
+    persistentFrames.driveWith(null);
     win.requestAnimationFrame = nativeRaf;
     win.cancelAnimationFrame = nativeCancelRaf;
     Reflect.deleteProperty(win.performance, 'now');

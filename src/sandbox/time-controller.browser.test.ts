@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 
+import { persistentFramesFor } from '@/sandbox/persistent-frames';
 import { installTimeController, type InstalledTimeController } from '@/sandbox/time-controller';
 
 let fixture: HTMLElement | null = null;
@@ -140,4 +141,48 @@ test('uninstall restores native rAF and performance.now', async () => {
   expect(ticked).toBe(true);
   expect(performance.now()).toBeGreaterThan(0);
   installed = null;
+});
+
+test("a page's own frames end with their clock, including a loop that awaits its frames", async () => {
+  installed = installTimeController(window, 'virtual');
+  let calls = 0;
+  const loop = async (): Promise<void> => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    calls += 1;
+    await loop();
+  };
+  void loop();
+  await installed.controller.stepFrames(1);
+  const callsBefore = calls;
+  installed.uninstall();
+  installed = installTimeController(window, 'virtual');
+  await installed.controller.stepFrames(3);
+  expect(callsBefore).toBeGreaterThan(0);
+  expect(calls).toBe(callsBefore);
+});
+
+test('a persistent frame that is pending when its clock goes away runs once, on the next clock', async () => {
+  const frames = persistentFramesFor(window);
+  installed = installTimeController(window, 'virtual');
+  const timestamps: number[] = [];
+  frames.request((now) => timestamps.push(now));
+  installed.uninstall();
+  installed = installTimeController(window, 'virtual');
+  await installed.nativeNextFrame();
+  await installed.nativeNextFrame();
+  expect(timestamps).toEqual([]);
+  await installed.controller.stepFrames(2);
+  expect(timestamps).toEqual([0]);
+});
+
+test('persistent frames come from the browser while there is no virtual clock, and can be cancelled', async () => {
+  const frames = persistentFramesFor(window);
+  let cancelledRan = false;
+  frames.cancel(
+    frames.request(() => {
+      cancelledRan = true;
+    }),
+  );
+  await expect(new Promise((resolve) => frames.request(resolve))).resolves.toBeGreaterThan(0);
+  expect(cancelledRan).toBe(false);
 });

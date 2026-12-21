@@ -14,6 +14,7 @@ import { AssertionLog } from '@/sandbox/assertion-log';
 import { applyForcedMediaToStyles, enableSimulatedHover, patchMatchMedia } from '@/sandbox/environment';
 import { buildGradeContext } from '@/sandbox/grade-context';
 import { loadGrader } from '@/sandbox/grader-registry';
+import { librariesOf, loadLibraries } from '@/sandbox/libraries';
 import { installLoopGuard } from '@/sandbox/loop-guard-runtime';
 import { toExportsRecord } from '@/sandbox/module-exports';
 import { mountReactComponent, type MountedRoot } from '@/sandbox/react-mount';
@@ -157,6 +158,8 @@ export function startHarness(win: Window & typeof globalThis): void {
     // A grading frame loads its grader first. Animations start as soon as the submission mounts, and a
     // grader that is still downloading would begin reading them late. (`loadGrader` is cached.)
     if (environment.clock === 'virtual') await loadGrader(payload.challengeId);
+    // Libraries load before the clock is installed: they outlive this mount, and the clock does not.
+    await loadLibraries(win, librariesOf(payload.modules), (specifier) => import(/* @vite-ignore */ specifier));
     // Fake clock installed BEFORE user code executes (spec §6.1).
     const time = installTimeController(win, environment.clock);
     installedTime = time;
