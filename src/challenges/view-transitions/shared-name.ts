@@ -244,6 +244,5 @@ export const challenge: Challenge = {
     "Before that, take the name away from the others: set their `viewTransitionName` to `'none'`.",
   ],
   series: { id: 'shared-element', label: 'Shared element transition' },
-  graderTimeoutMs: 10_000,
   relatedIds: ['performance/flip-reorder', 'motion-layout/layout-id', 'view-transitions/dom-swap'],
 };

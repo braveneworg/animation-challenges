@@ -31,10 +31,12 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const isNear = (left: Box, right: Box): boolean =>
     [left.x - right.x, left.y - right.y, left.width - right.width].every((gap) => Math.abs(gap) <= EPSILON_PX);
   const text = ({ x, y, width }: Box): string => `${width.toFixed(0)}px wide at (${x.toFixed(0)}, ${y.toFixed(0)})`;
-  const groupNames = (): readonly string[] => {
-    const names = snapshotAnimations(ctx.animations()).map(({ effect }) =>
-      effect instanceof KeyframeEffect ? (/\((.*)\)/.exec(effect.pseudoElement ?? '')?.[1] ?? '') : '',
+  const animatedPictures = (): readonly string[] =>
+    snapshotAnimations(ctx.animations()).map(({ effect }) =>
+      effect instanceof KeyframeEffect ? (effect.pseudoElement ?? '') : '',
     );
+  const groupNames = (): readonly string[] => {
+    const names = animatedPictures().map((picture) => /\((.*)\)/.exec(picture)?.[1] ?? '');
     return [...new Set(names)].filter((name) => name !== 'root');
   };
 
@@ -69,6 +71,14 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: names.length === 0 ? 'no groups' : names.join(', '),
       expected: 'hero',
     });
+    const pictures = animatedPictures();
+    ctx.expect(
+      ['old', 'new'].every((side) => pictures.includes(`::view-transition-${side}(root)`)),
+      {
+        message: `${when} lets the rest of the page fade`,
+        hint: 'Leave the pictures of `root` alone. The browser fades them by itself.',
+      },
+    );
     if (names.includes('hero')) {
       const end = boxOf(to);
       const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, width: (start.width + end.width) / 2 };

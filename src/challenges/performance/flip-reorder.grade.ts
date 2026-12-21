@@ -3,7 +3,8 @@ import { forEachStep } from '@/sandbox/grader-utils';
 
 const DURATION_MS = 300;
 const EPSILON_PX = 1;
-const TIMES_MS = [60, 120, 180, 240];
+/** Every 20ms, from 20 to 280. */
+const TIMES_MS = Array.from({ length: 14 }, (_, index) => (index + 1) * 20);
 
 /**
  * Grades `performance/flip-reorder` with three presses, the last one in the middle of a glide. The rows
@@ -13,24 +14,31 @@ export async function grade(ctx: GradeContext): Promise<void> {
   const button = ctx.query('.promote');
   const list = ctx.query('.list');
   const rows = ctx.queryAll('.row');
-  if (button === null || list === null || rows.length !== 4) {
+  if (!(button instanceof HTMLElement) || list === null || rows.length !== 4) {
     throw new Error('the grader needs the `.promote` button and the `.list` with its four rows — keep the class names');
   }
   const names = (): readonly string[] => ctx.queryAll('.row').map((row) => row.textContent);
   const seenAt = (): readonly number[] => rows.map((row) => row.getBoundingClientRect().top);
+  const leftsOf = (): readonly number[] => rows.map((row) => row.getBoundingClientRect().left);
+  const lefts = leftsOf();
   const listed = (values: readonly number[]): string => values.map((value) => value.toFixed(0)).join(', ');
   const farthest = (left: readonly number[], right: readonly number[]): number =>
     Math.max(...left.map((value, index) => Math.abs(value - (right[index] ?? Number.NaN))));
+  const firstRowTop = Math.min(...seenAt()) - list.getBoundingClientRect().top;
   /** Where the rows would be without any transform. */
   const placedAt = (): readonly number[] => {
-    const top = list.getBoundingClientRect().top - (list instanceof HTMLElement ? list.offsetTop : 0);
-    return rows.map((row) => top + (row instanceof HTMLElement ? row.offsetTop : Number.NaN));
+    // `offsetTop` counts from the list or from the page, so only the differences are used.
+    const offsets = rows.map((row) => (row instanceof HTMLElement ? row.offsetTop : Number.NaN));
+    const top = list.getBoundingClientRect().top + firstRowTop - Math.min(...offsets);
+    return offsets.map((offset) => top + offset);
   };
 
   const press = async (when: string, isInterrupting: boolean): Promise<readonly number[]> => {
     const order = names();
     const before = seenAt();
-    await ctx.click(button);
+    // Not `ctx.click`: that waits for a real frame, and so hides a glide that starts one frame too early.
+    button.click();
+    await ctx.time.stepFrames(1);
     const placed = placedAt();
     const expectedOrder = [order.at(-1), ...order.slice(0, -1)].join(', ');
     ctx.expect(names().join(', ') === expectedOrder, {
@@ -39,31 +47,28 @@ export async function grade(ctx: GradeContext): Promise<void> {
       actual: names().join(', '),
       expected: expectedOrder,
     });
-    // Somebody may wait for the next frame before the glide starts.
-    await ctx.time.stepFrames(2);
+    // Somebody may wait for the frame after the next before the glide starts.
+    await ctx.time.stepFrames(1);
     const glides = rows.map((row) => ctx.animations(row));
     await ctx.time.seek(0);
-    ctx.expect(farthest(seenAt(), before) <= EPSILON_PX, {
+    ctx.expect(farthest(seenAt(), before) <= EPSILON_PX && farthest(leftsOf(), lefts) <= EPSILON_PX, {
       message: isInterrupting
         ? `${when} goes on from where the rows are, without a jump`
         : `Straight after ${when.toLowerCase()}, every row can still be seen where it was`,
       hint: isInterrupting
-        ? 'Measure the old places before you remove the transforms, and the new ones after that.'
+        ? 'Measure the old places first. Then set `transition` and `transform` to `none`, and measure the new ones.'
         : 'Invert: give each row `translateY(old top - new top)`, and let the browser see that before the glide starts.',
       actual: listed(seenAt()),
       expected: listed(before),
     });
     const isRightKind = glides.every((animations) => {
-      const [glide, ...others] = animations;
-      if (glide === undefined || others.length > 0) return false;
+      // An older one may still be running below it.
+      const glide = animations.at(-1);
+      if (glide === undefined) return false;
       const { duration, delay } = ctx.timingOf(glide);
-      const properties =
-        glide.effect instanceof KeyframeEffect
-          ? glide.effect
-              .getKeyframes()
-              .flatMap((keyframe) => Object.keys(keyframe))
-              .filter((name) => !['offset', 'computedOffset', 'easing', 'composite'].includes(name))
-          : [];
+      const properties = animations
+        .flatMap((animation) => ctx.keyframesOf(animation).flatMap((keyframe) => Object.keys(keyframe)))
+        .filter((name) => !['offset', 'computedOffset', 'easing', 'composite'].includes(name));
       return (
         duration === DURATION_MS && delay === 0 && properties.every((name) => ['transform', 'translate'].includes(name))
       );
@@ -72,7 +77,8 @@ export async function grade(ctx: GradeContext): Promise<void> {
       message: `${when} lets every row glide for 300ms, and animates only its transform`,
       hint: "Play: set `transition` to `'transform 300ms ease-out'`, and then `transform` to `'none'`.",
       actual: glides
-        .map(([glide]) => (glide === undefined ? 'no animation' : `${String(ctx.timingOf(glide).duration)}ms`))
+        .map((animations) => animations.at(-1))
+        .map((glide) => (glide === undefined ? 'no animation' : `${String(ctx.timingOf(glide).duration)}ms`))
         .join(', '),
       expected: '300ms each',
     });
@@ -91,7 +97,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     ctx.expect(isGliding, {
       message: `${when} moves every row steadily towards its new place`,
       hint: 'Measure each row. They do not have the same height, so they do not move by the same distance.',
-      actual: `after 240ms: ${listed(previous)}`,
+      actual: `after 280ms: ${listed(previous)}`,
       expected: `on the way to ${listed(placed)}`,
     });
     return placed;
@@ -107,6 +113,7 @@ export async function grade(ctx: GradeContext): Promise<void> {
     });
   };
 
+  await ctx.time.stepFrames(1);
   await rest('the first press', await press('The first press', false));
   await press('The second press', false);
   await ctx.time.seek(120);

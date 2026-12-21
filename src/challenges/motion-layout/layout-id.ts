@@ -190,9 +190,9 @@ export const challenge: Challenge = {
   explanation: [
     '### Why this works',
     '',
-    'React removes one avatar and creates another. The two never meet, and neither component knows about the other. motion remembers',
-    'the last box of every `layoutId`. When the big avatar appears with the id `grace`, motion measures it, and gives it a',
-    'transform that puts it into the old box of `grace`. Then it lets the transform go back to nothing.',
+    'React removes one avatar and creates another. The two never meet, and neither component knows about the other. motion',
+    'measures the old avatar just before it goes. If the big one appears with the same id in the same update, motion gives it a',
+    'transform that puts it into the old box. Then it lets the transform go back to nothing.',
     '',
     'That is FLIP, the technique from `performance/flip-reorder`, with a `scale` for the size.',
     '',
