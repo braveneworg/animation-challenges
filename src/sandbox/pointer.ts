@@ -27,8 +27,12 @@ export function pressPointer(el: Element): PressedPointer {
     };
     const button = type === 'move' ? -1 : 0;
     const pointer = { pointerId: 1, isPrimary: true, pointerType: 'mouse', button };
-    el.dispatchEvent(new PointerEvent(`pointer${type}`, { ...init, ...pointer }));
-    el.dispatchEvent(new MouseEvent(`mouse${type}`, init));
+    const events = [new PointerEvent(`pointer${type}`, { ...init, ...pointer }), new MouseEvent(`mouse${type}`, init)];
+    for (const event of events) {
+      // The browser would stamp the real time, but a submission may compare it with the stepped clock.
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      el.dispatchEvent(event);
+    }
   };
 
   send('down');
