@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_API_BASE_URL } from '@/data/records';
 import { useSettingsStore, useWorkspaceStore } from '@/stores';
 import { renderApp } from '@/test/app-harness';
 
@@ -19,6 +20,11 @@ describe('SettingsPage', () => {
       expect(settings.reducedMotionPreview).toBe(true);
     });
     expect(screen.getByRole('status').textContent).toContain('Saved');
+  });
+
+  it('suggests the default API base url when the field is empty', async () => {
+    renderApp({ path: '/settings' });
+    expect(await screen.findByPlaceholderText(DEFAULT_API_BASE_URL)).toBe(screen.getByLabelText(/api base url/i));
   });
 
   it('rejects an out-of-range grader timeout with a visible error and no store write', async () => {

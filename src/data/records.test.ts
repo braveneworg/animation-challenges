@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_API_BASE_URL,
   safeParseAttempt,
   safeParseNote,
   safeParseProfile,
@@ -14,6 +15,16 @@ import {
   type ProgressRecord,
   type SettingsRecord,
 } from '@/data/records';
+
+import packageJsonSource from '../../package.json?raw';
+
+describe('DEFAULT_API_BASE_URL', () => {
+  it('points at the port `pnpm server` listens on', () => {
+    const serverPort = /json-server [^"]*--port (\d+)/.exec(packageJsonSource)?.[1];
+    expect(new URL(DEFAULT_API_BASE_URL).port).toBe(serverPort);
+    expect(serverPort).toBe('3002');
+  });
+});
 
 function assertFailure<T>(result: ParseResult<T>): asserts result is { success: false; issues: string[] } {
   if (result.success) throw new Error('expected the parse to fail');

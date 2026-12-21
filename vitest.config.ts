@@ -33,6 +33,8 @@ const SANDBOX_LAZY_DEPS = [
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // The app's fixed port is for `pnpm dev`. Browser test servers must be free to run side by side.
+    server: { strictPort: false },
     optimizeDeps: { include: SANDBOX_LAZY_DEPS },
     test: {
       projects: [
