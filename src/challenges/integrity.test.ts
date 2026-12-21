@@ -218,4 +218,19 @@ describe('series membership', () => {
 
     expect(violations).toEqual(['css-transitions/hover-lift: unknown series id "not-a-series"']);
   });
+
+  describe('for a complete catalog', () => {
+    it('reports every count that is too small, and none that is right', () => {
+      const violations = checkCatalogIntegrity(manyIn('css-transitions', 6), { isComplete: true });
+      expect(violations.filter((violation) => violation.startsWith('css-transitions:'))).toEqual([]);
+      expect(violations).toContain('css-keyframes: 0 challenges, but the complete catalog has exactly 6');
+      expect(violations).toContain('series "card-flip": 0 members, but the complete catalog has exactly 3');
+      expect(violations).toContain('catalog holds 6 challenges, but the complete catalog has exactly 123');
+    });
+
+    it('reports a category that is too big', () => {
+      const violations = checkCatalogIntegrity(manyIn('css-transitions', 7), { isComplete: true });
+      expect(violations).toContain('css-transitions: 7 challenges, but the complete catalog has exactly 6');
+    });
+  });
 });
