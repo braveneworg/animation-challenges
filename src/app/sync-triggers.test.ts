@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { startSyncTriggers, type SyncTriggerEvents, type SyncTriggerOptions } from '@/app/sync-triggers';
-import type { SyncResult } from '@/data/mirrored-repository';
+import type { SyncResult } from '@/data/sync-with-remote';
 
 function fakeEvents(): SyncTriggerEvents & { fire(type: string): void; count(type: string): number } {
   const listeners = new Map<string, Set<() => void>>();
