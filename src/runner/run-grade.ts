@@ -1,4 +1,5 @@
 import { DEFAULT_GRADER_TIMEOUT_MS, type Challenge, type ChallengeFiles } from '@/challenges/types';
+import { trackFocus } from '@/runner/focus-return';
 import { DEFAULT_ENVIRONMENT, toMountPayload, type SandboxEnvironment } from '@/runner/protocol';
 import { safeString } from '@/runner/safe-string';
 import { SandboxFrame } from '@/runner/sandbox-frame';
@@ -39,6 +40,7 @@ function describeDiagnostics(diagnostics: readonly TranspileDiagnostic[]): strin
 export async function runGrade(options: RunGradeOptions): Promise<GradeRunReport> {
   const environment: SandboxEnvironment = { ...DEFAULT_ENVIRONMENT, ...options.environment };
   const client = new TranspilerClient();
+  const focus = trackFocus(window);
   try {
     const prepared = await client.prepare(options.files, options.challenge.runtime);
     if (!prepared.ok) {
@@ -54,7 +56,10 @@ export async function runGrade(options: RunGradeOptions): Promise<GradeRunReport
       const timeoutMs = options.challenge.graderTimeoutMs ?? options.defaultTimeoutMs ?? DEFAULT_GRADER_TIMEOUT_MS;
       return await frame.grade(options.challenge.id, timeoutMs);
     } finally {
+      // Not if the user has moved on in the meantime.
+      const tookFocus = frame.hasFocus;
       frame.destroy();
+      if (tookFocus) focus.restore();
     }
   } catch (error) {
     // The outer catch is what makes the "never rejects" contract true: client.prepare (a broken
@@ -62,6 +67,7 @@ export async function runGrade(options: RunGradeOptions): Promise<GradeRunReport
     // Plan 05 builds Submit on receiving a report, never an exception.
     return failureReport(options.challenge.id, error instanceof Error ? error.message : safeString(error));
   } finally {
+    focus.stop();
     client.dispose();
   }
 }

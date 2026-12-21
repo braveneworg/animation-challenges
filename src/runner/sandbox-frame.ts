@@ -91,6 +91,11 @@ export class SandboxFrame {
     return this.#alive;
   }
 
+  /** Whether the keyboard focus is somewhere inside the frame. */
+  get hasFocus(): boolean {
+    return document.activeElement === this.#iframe;
+  }
+
   onMessage(listener: FrameListener): () => void {
     this.#listeners.add(listener);
     return (): void => {
