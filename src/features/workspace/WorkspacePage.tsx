@@ -92,14 +92,17 @@ function WorkspaceScreen({ challenge }: { challenge: Challenge }): React.JSX.Ele
     }
   }, [challenge, restoreStarter, setDraftFile]);
 
+  const { discard } = submitApi;
   const handleClear = useCallback((): void => {
     restoreStarter();
+    discard();
+    setRunDiagnostics([]);
     resetChallengeState(challenge.id);
     setLastRunResult(null);
     void recordClear(repo, challenge.id)
       .then(() => invalidateChallengeData(queryClient, challenge.id))
       .catch((error: unknown) => console.error('failed to record clear', error));
-  }, [challenge.id, queryClient, repo, resetChallengeState, restoreStarter, setLastRunResult]);
+  }, [challenge.id, discard, queryClient, repo, resetChallengeState, restoreStarter, setLastRunResult]);
 
   const handlePreviewViewChange = useCallback(
     (view: PreviewView): void => {

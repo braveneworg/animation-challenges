@@ -3,6 +3,7 @@ import type { SyncResult } from '@/data/sync-with-remote';
 export interface SyncTriggerRepository {
   sync(): Promise<SyncResult>;
   flush(): Promise<void>;
+  cancelSync(): void;
 }
 
 export interface SyncTriggerEvents {
@@ -67,6 +68,8 @@ export function startSyncTriggers(options: SyncTriggerOptions): () => void {
 
   return (): void => {
     detached = true;
+    // Its writes would otherwise continue next to those of the repository that takes over.
+    repository.cancelSync();
     windowEvents.removeEventListener('online', onOnline);
     windowEvents.removeEventListener('pagehide', onPageHide);
     documentEvents.removeEventListener('visibilitychange', onVisibilityChange);

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { createAppRepository } from '@/data/app-repository';
 import { DEFAULT_API_BASE_URL } from '@/data/records';
 import { useSettingsStore, useWorkspaceStore } from '@/stores';
 import { renderApp } from '@/test/app-harness';
@@ -37,7 +38,8 @@ describe('SettingsPage', () => {
   });
 
   it('reset progress wipes progress data but keeps settings and drafts (clearProgressData, never clearNamespace)', async () => {
-    renderApp({ path: '/settings' });
+    // The real browser storage, as in production.
+    renderApp({ path: '/settings', repository: createAppRepository({ apiBaseUrl: '' }) });
     await screen.findByRole('heading', { name: /settings/i });
     // Seed all three storage families:
     window.localStorage.setItem('animation-challenges:progress', JSON.stringify({ schemaVersion: 1, data: [] }));
@@ -52,5 +54,16 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(window.localStorage.getItem('animation-challenges:progress')).toBeNull());
     expect(window.localStorage.getItem('animation-challenges:settings')).not.toBeNull();
     expect(window.localStorage.getItem('animation-challenges:workspace')).not.toBeNull();
+  });
+
+  it('says that the copy on the server is still there when the server cannot be reached', async () => {
+    const repository = createAppRepository({
+      apiBaseUrl: 'http://unreachable.test',
+      fetchFn: () => Promise.reject(new Error('offline')),
+    });
+    renderApp({ path: '/settings', repository });
+    fireEvent.click(await screen.findByRole('button', { name: /reset progress/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /delete progress/i }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('in this browser only'));
   });
 });

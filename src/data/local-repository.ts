@@ -16,6 +16,7 @@ import type { SyncableProgressStore } from '@/data/repository';
 import {
   ATTEMPTS_KEY_PREFIX,
   attemptsKey,
+  clearProgressData,
   noteKey,
   NOTES_KEY_PREFIX,
   STORAGE_KEYS,
@@ -146,5 +147,11 @@ export class LocalProgressRepository implements SyncableProgressStore {
   putProfile(profile: Profile): Promise<Profile> {
     this.storage.setItem(STORAGE_KEYS.profile, writeEnvelope(profile));
     return Promise.resolve(profile);
+  }
+
+  /** Also forgets the profile, and which records still have to reach the server. */
+  clearAll(): Promise<void> {
+    clearProgressData(this.storage);
+    return Promise.resolve();
   }
 }

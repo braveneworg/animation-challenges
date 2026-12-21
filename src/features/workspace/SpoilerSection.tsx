@@ -10,13 +10,17 @@ import { invalidateChallengeData } from '@/data/queries';
 import { CodeEditor } from '@/features/workspace/editor/CodeEditor';
 import { useWorkspaceStore } from '@/stores';
 
-/** Spec §5.3: always one click, never gated. First reveal stamps viewedSolutionAt. */
+/**
+ * Spec §5.3: always one click, never gated. The first reveal stamps viewedSolutionAt. After Clear the
+ * challenge counts as unseen, so the solution is hidden, and the next reveal is stamped again.
+ */
 export function SpoilerSection({ challenge }: { challenge: Challenge }): React.JSX.Element {
   const repo = useProgressRepository();
   const queryClient = useQueryClient();
-  const everRevealed = useWorkspaceStore((state) => state.byChallenge[challenge.id]?.spoilerShown ?? false);
+  const isRevealed = useWorkspaceStore((state) => state.byChallenge[challenge.id]?.spoilerShown ?? false);
   const setSpoilerShown = useWorkspaceStore((state) => state.setSpoilerShown);
-  const [open, setOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const open = isExpanded && isRevealed;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(() => {
@@ -24,13 +28,13 @@ export function SpoilerSection({ challenge }: { challenge: Challenge }): React.J
   }, [open]);
 
   const show = (): void => {
-    setOpen(true);
-    if (!everRevealed) {
-      setSpoilerShown(challenge.id, true);
-      void recordSolutionViewed(repo, challenge.id)
-        .then(() => invalidateChallengeData(queryClient, challenge.id))
-        .catch((error: unknown) => console.error('failed to record solution view', error));
-    }
+    setIsExpanded(true);
+    setSpoilerShown(challenge.id, true);
+    // Every time: resetting all progress deletes the record, but not `isRevealed`. Only the first
+    // view is written.
+    void recordSolutionViewed(repo, challenge.id)
+      .then(() => invalidateChallengeData(queryClient, challenge.id))
+      .catch((error: unknown) => console.error('failed to record solution view', error));
   };
 
   if (!open) {
@@ -60,7 +64,7 @@ export function SpoilerSection({ challenge }: { challenge: Challenge }): React.J
         </div>
       ))}
       <Markdown source={challenge.explanation} />
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setIsExpanded(false)}>
         Hide solution
       </Button>
     </section>

@@ -10,6 +10,9 @@ export interface MirroredRepositoryOptions {
   storage: KeyValueStorage;
 }
 
+/** `server-copy-kept`: the server did not delete everything, and a later sync can bring the rest back. */
+export type ResetResult = 'cleared' | 'server-copy-kept';
+
 /**
  * localStorage is the read source of truth; HTTP is a durable mirror (spec §7.2).
  * Mirror failures degrade silently to local-only (spec §3.4) and recover via sync().
@@ -19,6 +22,10 @@ export class MirroredProgressRepository implements ProgressRepository {
   private readonly remote: SyncableProgressStore | null;
   private readonly ledger: DirtyLedger;
   private readonly inFlight = new Set<Promise<void>>();
+  private generation = 0;
+  private resetCount = 0;
+  /** The last sync or reset that was asked for. */
+  private lastTurn: Promise<unknown> = Promise.resolve();
 
   constructor(options: MirroredRepositoryOptions) {
     this.local = options.local;
@@ -73,8 +80,45 @@ export class MirroredProgressRepository implements ProgressRepository {
     if (remote === null) {
       return { status: 'disabled', pushed: 0, pulled: 0, errors: [] };
     }
-    await this.flush();
-    return syncWithRemote(this.local, remote, this.ledger);
+    // Taken now and not when its turn comes: a sync from before a reset is out of date.
+    const { generation } = this;
+    return this.inTurn(async () => {
+      await this.flush();
+      return syncWithRemote(this.local, remote, this.ledger, () => this.generation === generation);
+    });
+  }
+
+  /** Stops every sync that was asked for so far, before its next write. */
+  cancelSync(): void {
+    this.generation += 1;
+  }
+
+  /**
+   * Deletes all progress, attempts and notes: here at once, and then on the server. The deletion is
+   * not kept for later if the server fails: by then the app might be connected to another server,
+   * whose data nobody asked to delete.
+   */
+  async reset(): Promise<ResetResult> {
+    this.cancelSync();
+    this.resetCount += 1;
+    await this.local.clearAll();
+    return this.inTurn(async () => {
+      // A write that is still on its way would otherwise arrive after the deletion.
+      await this.flush();
+      try {
+        await this.remote?.clearAll();
+        return 'cleared';
+      } catch {
+        return 'server-copy-kept';
+      }
+    });
+  }
+
+  /** One at a time, so that no sync reads the server while a reset deletes there. */
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const turn = this.lastTurn.then(run);
+    this.lastTurn = turn.catch(() => undefined);
+    return turn;
   }
 
   private mirror(
@@ -82,7 +126,7 @@ export class MirroredProgressRepository implements ProgressRepository {
     id: string | null,
     op: (remote: SyncableProgressStore) => Promise<unknown>,
   ): void {
-    const { remote } = this;
+    const { remote, resetCount } = this;
     if (remote === null) {
       return;
     }
@@ -99,7 +143,8 @@ export class MirroredProgressRepository implements ProgressRepository {
           return undefined;
         },
         () => {
-          if (kind !== null && id !== null) {
+          // After a reset there is nothing left to send.
+          if (kind !== null && id !== null && resetCount === this.resetCount) {
             this.ledger.mark(kind, id);
           }
           return undefined;

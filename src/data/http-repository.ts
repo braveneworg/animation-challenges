@@ -13,8 +13,16 @@ import {
   type ProgressRecord,
 } from '@/data/records';
 import type { SyncableProgressStore } from '@/data/repository';
+import { sequentialForEach } from '@/lib/sequential-for-each';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+/** Syncs and resets wait for each other, so one request without an answer must not block them all. */
+const REQUEST_TIMEOUT_MS = 5000;
+
+export interface HttpRepositoryOptions {
+  timeoutMs?: number | undefined;
+}
 
 export class HttpRepositoryError extends Error {
   readonly status: number | undefined;
@@ -41,6 +49,8 @@ export function fromResourceId(resourceId: string): string {
 
 const wireProgressSchema = z.strictObject(progressRecordShape);
 const wireNoteSchema = z.strictObject(noteShape);
+/** All that a deletion needs, so that a malformed record can be deleted too. */
+const wireIdsSchema = z.array(z.looseObject({ id: z.string() }));
 
 function normalizeProgress(input: unknown): ParseResult<ProgressRecord> {
   const wire = parseWith(wireProgressSchema, input);
@@ -75,14 +85,16 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 export class HttpProgressRepository implements SyncableProgressStore {
   private readonly baseUrl: string;
   private readonly fetchFn: FetchLike;
+  private readonly timeoutMs: number;
 
-  constructor(baseUrl: string, fetchFn: FetchLike) {
+  constructor(baseUrl: string, fetchFn: FetchLike, options: HttpRepositoryOptions = {}) {
     this.baseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
     this.fetchFn = fetchFn;
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   private request(path: string, init?: RequestInit): Promise<Response> {
-    return this.fetchFn(`${this.baseUrl}${path}`, init);
+    return this.fetchFn(`${this.baseUrl}${path}`, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
   }
 
   private async readBody(response: Response, context: string): Promise<unknown> {
@@ -200,5 +212,21 @@ export class HttpProgressRepository implements SyncableProgressStore {
       body: JSON.stringify(profile),
     });
     return this.parseSingle(body, safeParseProfile, 'profile');
+  }
+
+  /** The profile stays: there is always one, and the next sync replaces it. */
+  clearAll(): Promise<void> {
+    return sequentialForEach(['/progress', '/attempts', '/notes'], async (collectionPath) => {
+      const body = await this.requestJson(collectionPath);
+      const items = this.parseSingle(body, (input) => parseWith(wireIdsSchema, input), `list of ${collectionPath}`);
+      await sequentialForEach(items, ({ id }) => this.deleteResource(`${collectionPath}/${encodeURIComponent(id)}`));
+    });
+  }
+
+  private async deleteResource(path: string): Promise<void> {
+    const response = await this.request(path, { method: 'DELETE' });
+    if (!response.ok && response.status !== 404) {
+      throw new HttpRepositoryError(`DELETE ${path} failed with status ${response.status}`, response.status);
+    }
   }
 }
