@@ -141,3 +141,45 @@ test('uninstall restores native rAF and performance.now', async () => {
   expect(performance.now()).toBeGreaterThan(0);
   installed = null;
 });
+
+// Animation libraries keep the `requestAnimationFrame` they find when they first load, and one
+// frame document loads them once for many mounts.
+test('a requestAnimationFrame captured under one clock is driven by the next clock too', async () => {
+  installed = installTimeController(window, 'virtual');
+  const captured = window.requestAnimationFrame;
+  installed.uninstall();
+  installed = installTimeController(window, 'virtual');
+  let calls = 0;
+  captured(() => {
+    calls += 1;
+  });
+  await installed.controller.stepFrames(1);
+  expect(calls).toBe(1);
+});
+
+test('a captured requestAnimationFrame is the real one while no virtual clock is installed', async () => {
+  installed = installTimeController(window, 'virtual');
+  const captured = window.requestAnimationFrame;
+  installed.uninstall();
+  installed = null;
+  await expect(new Promise((resolve) => captured(resolve))).resolves.toBeGreaterThan(0);
+});
+
+test('uninstall runs a pending frame, so a scheduler waiting for it is not stuck, and then drops the loop', async () => {
+  installed = installTimeController(window, 'virtual');
+  const request = window.requestAnimationFrame;
+  let calls = 0;
+  const loop = (): void => {
+    calls += 1;
+    request(loop);
+  };
+  request(() => {
+    throw new Error('a callback of the submission that is going away');
+  });
+  request(loop);
+  installed.uninstall();
+  expect(calls).toBe(1);
+  installed = installTimeController(window, 'virtual');
+  await installed.controller.stepFrames(3);
+  expect(calls).toBe(1);
+});
